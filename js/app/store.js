@@ -1,9 +1,13 @@
 'use strict';
-/* Provides: KEY, Store, cs, csr, pushRun, DAY
+/* Provides: KEY, IS_DEV, Store, cs, csr, pushRun, DAY
    Uses: util */
 
 /* ================= storage ================= */
-const KEY = 'derniere-couche-v1';
+// the dev preview (…/dev/) keeps its own data, started from a copy of the main site's data, so tests never touch it
+const MAIN_KEY = 'derniere-couche-v1';
+const IS_DEV = /\/dev\/(index\.html)?$/.test(location.pathname);
+const KEY = IS_DEV ? MAIN_KEY + '-dev' : MAIN_KEY;
+if (IS_DEV) try { if (localStorage.getItem(KEY) == null && localStorage.getItem(MAIN_KEY) != null) localStorage.setItem(KEY, localStorage.getItem(MAIN_KEY)); } catch (e) { /* storage off */ }
 const Store = {
   d: null,
   load() {

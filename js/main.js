@@ -12,6 +12,7 @@ function boot() {
   document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { App.mode = b.dataset.mode; render(); }));
   $('#cube-pill').addEventListener('click', () => openCubePanel());
   $('#settings-btn').addEventListener('click', () => openSettings());
+  if (IS_DEV) { document.title = '[dev] ' + document.title; $('.tabs').after(h('span', { class: 'dev-badge', title: 'Préversion de la branche dev (données séparées)' }, 'DEV')); }
   setPill();
   render();
 }

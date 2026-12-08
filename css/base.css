@@ -82,3 +82,4 @@ main { padding-block: 20px 56px; }
 .btn .n { font-family: var(--mono); font-size: 12px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .stack { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.dev-badge { margin-left: 14px; padding: 2px 8px; border-radius: 6px; background: var(--bad); color: #fff; font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
