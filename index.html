@@ -102,6 +102,30 @@ main { padding-block: 20px 56px; }
 .tile .lvbar.ok { background: var(--ok); }
 .tile .due { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
+/* execution levels */
+.tile { border-width: 2px; }
+.tile.lvl { border-color: color-mix(in srgb, var(--lc) 70%, var(--line)); background: color-mix(in srgb, var(--lc) 12%, var(--surface)); }
+.lvchip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: var(--lc); color: #15181D; }
+.lvchip.lv0 { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.tile .lvchip { font-size: 10px; padding: 1px 7px; }
+.meter { display: flex; gap: 2px; }
+.meter i { width: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+.meter i.on { background: var(--lc); }
+.lvsum { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.lvsum .stackbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.lvsum .stackbar i { display: block; height: 100%; background: var(--lc); transition: flex-grow .3s; }
+.lvsum .legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.lvsum .legend .lvchip b { font-family: var(--mono); }
+.lvinfo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.lvinfo .meter i { width: 14px; height: 5px; }
+.sel-tiles button { border-width: 2px; }
+.sel-tiles button.lvl { border-color: color-mix(in srgb, var(--lc) 70%, var(--line)); }
+.sel-tiles button[aria-pressed="true"].lvl { background: color-mix(in srgb, var(--lc) 18%, var(--bg)); }
+.tps-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tps-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
+.tps-grid input { width: 100%; font-family: var(--mono); font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+@media (max-width: 520px) { .tps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* bench */
 .bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .bench-left { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -1020,6 +1044,54 @@ aes-js/index.js:
   function isDue(id) { const c = Store.d.cases[id]; return c && c.lvl > 0 && c.due <= Date.now(); }
   function setLevel(id, lvl) { const c = cs(id); c.lvl = Math.max(0, Math.min(6, lvl)); c.due = Date.now() + INTERVALS[c.lvl] * DAY - 3600000; Store.save(); }
 
+  /* ================= execution levels (from training times) ================= */
+  const LEVELS = [
+    { name: 'Nouveau', col: 'var(--s-off)' },
+    { name: 'Découvert', col: '#6EA8FF' },
+    { name: 'Bronze', col: '#D08A4E' },
+    { name: 'Argent', col: '#B4BFCC' },
+    { name: 'Or', col: '#F5C518' },
+    { name: 'Maîtrisé', col: '#B794F6' },
+  ];
+  const TPS_DEF = [2.5, 4, 5.5, 7];
+  const MASTER_MIN = 8; // solves needed for the last level
+  const tpsSteps = () => { const v = Store.d.settings.tps; return Array.isArray(v) && v.length === 4 && v.every((x) => x > 0) ? v : TPS_DEF; };
+  // level of a case: 0 never seen, 1 seen / fewer than 3 timed solves or slow, 2-5 from the TPS over the last 5 training solves
+  function mastery(id) {
+    const st = csr(id), n = st.times.length;
+    if (n < 3) return { lv: st.lvl > 0 || n ? 1 : 0, n, tps: null };
+    const last = st.times.slice(-5), avg = last.reduce((a, b) => a + b, 0) / last.length;
+    const tps = prep(id).len / (avg / 1000), T = tpsSteps();
+    let lv = 1;
+    for (let k = 0; k < 4; k++) if (tps >= T[k]) lv = k + 2;
+    if (lv === 5 && n < MASTER_MIN) lv = 4;
+    return { lv, n, tps, avg };
+  }
+  function lvChip(lv, extra) {
+    const L = LEVELS[lv];
+    const el = h('span', { class: 'lvchip lv' + lv }, L.name, extra);
+    el.style.setProperty('--lc', L.col);
+    return el;
+  }
+  function meter(lv) {
+    const el = h('span', { class: 'meter', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map((k) => h('i', { class: k <= lv ? 'on' : '' })));
+    el.style.setProperty('--lc', LEVELS[lv].col);
+    return el;
+  }
+  // what is missing for the next level, in words
+  function nextStep(m) {
+    if (m.lv === 0) return 'Fais la leçon pour commencer';
+    if (m.n < 3) return 'Encore ' + (3 - m.n) + ' passage' + (3 - m.n > 1 ? 's' : '') + ' chronométré' + (3 - m.n > 1 ? 's' : '') + ' en entraînement';
+    if (m.lv >= 5) return 'Niveau maximum';
+    const T = tpsSteps(), goal = T[m.lv - 1];
+    if (m.lv === 4 && m.tps >= T[3]) return 'Encore ' + (MASTER_MIN - m.n) + ' passage' + (MASTER_MIN - m.n > 1 ? 's' : '') + ' pour ' + LEVELS[5].name;
+    return LEVELS[m.lv + 1].name + ' à ' + goal + ' tps';
+  }
+  function levelTitle(id) {
+    const m = mastery(id);
+    return caseName(id) + ' · ' + LEVELS[m.lv].name + (m.tps ? ' · ' + m.tps.toFixed(1) + ' tps (moy. ' + fmtT(m.avg) + ')' : '') + ' · ' + nextStep(m);
+  }
+
   /* ================= cases ================= */
   const BYID = {};
   A.CASES.forEach((c) => (BYID[c.id] = c));
@@ -1571,6 +1643,23 @@ aes-js/index.js:
       box,
       h('button', { class: 'btn small ghost', style: 'margin-top:10px', onclick: () => { stopListen(); delete Store.d.settings.binds; Store.save(); draw(); } }, 'Touches par défaut'));
   }
+  function levelsPanel() {
+    const T = tpsSteps().slice();
+    const msg = h('div', { class: 'msg' });
+    const inputs = T.map((v, k) => h('input', { type: 'number', min: '0.5', max: '20', step: '0.5', value: String(v), id: 'tps-' + k }));
+    const save = () => {
+      const v = inputs.map((i) => parseFloat(i.value));
+      if (v.some((x) => !(x > 0)) || v.some((x, k) => k && x <= v[k - 1])) { msg.className = 'msg bad'; msg.textContent = 'Chaque seuil doit être plus grand que le précédent.'; return; }
+      Store.d.settings.tps = v; Store.save(); msg.className = 'msg ok'; msg.textContent = 'Enregistré';
+    };
+    inputs.forEach((i) => i.addEventListener('change', save));
+    return h('details', { class: 'fold' },
+      h('summary', null, 'Niveaux d\'exécution'),
+      h('p', { class: 'muted small' }, 'Le niveau d\'un cas vient de sa vitesse d\'exécution en entraînement : mouvements par seconde (tps) sur les 5 derniers passages chronométrés sans aide. Il faut 3 passages pour être classé, et ' + MASTER_MIN + ' pour ' + LEVELS[5].name + '.'),
+      h('div', { class: 'tps-grid' }, inputs.map((inp, k) => { const lab = h('label', { for: 'tps-' + k }, lvChip(k + 2), inp); return lab; })),
+      msg,
+      h('button', { class: 'btn small ghost', style: 'margin-top:8px', onclick: () => { delete Store.d.settings.tps; Store.save(); TPS_DEF.forEach((v, k) => (inputs[k].value = String(v))); msg.className = 'msg ok'; msg.textContent = 'Seuils par défaut'; } }, 'Seuils par défaut'));
+  }
   function openSettings() {
     const s = Store.d.settings;
     const ta = h('textarea', { id: 'backup', spellcheck: 'false' });
@@ -1582,6 +1671,7 @@ aes-js/index.js:
     modal(h('div', null,
       h('h2', null, 'Réglages'),
       chk('set-sound', 'Sons', s.sound, (v) => { s.sound = v; Store.save(); }),
+      levelsPanel(),
       bindsPanel(),
       h('details', { class: 'fold' },
         h('summary', null, 'Sauvegarde'),
@@ -1796,24 +1886,29 @@ aes-js/index.js:
 
   /* ---------- learn home ---------- */
   function tile(id, i) {
-    const st = csr(id);
-    const lv = st.lvl >= 3 ? 'ok' : st.lvl > 0 ? 'mid' : '';
-    return h('button', { class: 'tile', style: 'animation-delay:' + Math.min(i * 12, 400) + 'ms', onclick: () => startLesson(id), 'aria-label': caseName(id) },
-      isDue(id) ? h('span', { class: 'due' }) : null,
-      caseDiagram(id), h('span', { class: 'nm' }, BYID[id].set === 'PLL' ? BYID[id].nick : BYID[id].num), h('span', { class: 'lvbar ' + lv }));
+    const m = mastery(id);
+    const b = h('button', { class: 'tile' + (m.lv ? ' lvl' : ''), style: 'animation-delay:' + Math.min(i * 12, 400) + 'ms;--lc:' + LEVELS[m.lv].col, onclick: () => startLesson(id), 'aria-label': levelTitle(id), title: levelTitle(id) },
+      isDue(id) ? h('span', { class: 'due', title: 'À réviser' }) : null,
+      caseDiagram(id), h('span', { class: 'nm' }, BYID[id].set === 'PLL' ? BYID[id].nick : BYID[id].num), m.lv ? lvChip(m.lv) : null, m.lv ? meter(m.lv) : null);
+    return b;
+  }
+  function levelSummary(ids) {
+    const cnt = [0, 0, 0, 0, 0, 0];
+    ids.forEach((id) => cnt[mastery(id).lv]++);
+    const bar = h('div', { class: 'stackbar', role: 'img', 'aria-label': LEVELS.map((L, k) => L.name + ' ' + cnt[k]).join(', ') });
+    for (let k = 5; k >= 0; k--) if (cnt[k]) { const i = h('i', { title: LEVELS[k].name + ' : ' + cnt[k] }); i.style.cssText = 'flex-grow:' + cnt[k] + ';--lc:' + LEVELS[k].col; bar.append(i); }
+    return h('div', { class: 'lvsum' }, bar, h('div', { class: 'legend' }, LEVELS.map((L, k) => lvChip(k, h('b', null, cnt[k]))).reverse()));
   }
   function renderHome() {
     const sets = catSets(App.cat);
     const ids = sets.flatMap((s) => casesOf(s).map((c) => c.id));
     const due = ids.filter(isDue).sort((a, b) => cs(a).due - cs(b).due);
-    const learned = ids.filter((id) => csr(id).lvl >= 3).length;
     const nextNew = sets.flatMap((s) => ORDER[s]).find((id) => csr(id).lvl === 0);
     const bar = h('div', { class: 'toolbar' }, catSeg(), grow(),
-      h('span', { class: 'muted count' }, learned + ' / ' + ids.length),
       due.length ? h('button', { class: 'btn primary', onclick: () => startReview(due) }, 'Réviser ', h('b', { class: 'n' }, due.length)) : null,
       App.cat === 'LL' ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startChain() }, 'Enchaîner')
         : nextNew ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startLesson(nextNew) }, 'Nouveau cas') : null);
-    const view = h('div', null, bar);
+    const view = h('div', null, bar, levelSummary(ids));
     let ti = 0;
     for (const set of sets) {
       for (const g of Object.keys(groupsOf(set))) {
@@ -1835,7 +1930,7 @@ aes-js/index.js:
     const right = h('div', { class: 'bench-right' }, nodes);
     return h('div', null, top, h('div', { class: 'bench' }, left, right));
   }
-  function backBar(title, extra) {
+  function backBar(title, ...extra) {
     return h('div', { class: 'toolbar' }, h('button', { class: 'back', 'aria-label': 'Retour', onclick: () => render() }, '←'), h('h1', { class: 'title' }, title), grow(), extra);
   }
 
@@ -1915,7 +2010,8 @@ aes-js/index.js:
     const diag = h('div', { class: 'diag' }, caseDiagram(id));
     run.ui = { tape: tapeHost };
     const refreshCase = () => { diag.innerHTML = ''; diag.append(caseDiagram(id)); if (run.phase === 'observe') observe(); };
-    const top = backBar(caseName(id) + (opts.review && opts.queue ? '' : ''), h('button', { class: 'btn ghost small', 'aria-label': 'Options du cas', onclick: () => openCaseMenu(id, refreshCase) }, '⋯'));
+    const m0 = mastery(id);
+    const top = backBar(caseName(id), h('span', { class: 'lvinfo', title: nextStep(m0) }, lvChip(m0.lv), meter(m0.lv), m0.tps ? h('span', { class: 'muted' }, m0.tps.toFixed(1) + ' tps') : null), h('button', { class: 'btn ghost small', 'aria-label': 'Options du cas', onclick: () => openCaseMenu(id, refreshCase) }, '⋯'));
     mount(bench(top, [h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, diag, h('div', null, dots, label)), tapeHost), actions]));
     World.cube3d.setO(C.ID_O, true);
 
@@ -2057,7 +2153,7 @@ aes-js/index.js:
     const sets = catSets(App.cat);
     const body = h('div');
     const count = h('p', { class: 'muted small' });
-    const refresh = () => { count.textContent = sets.map((st) => selected(st).length + ' ' + st).join(' · ') + ' sélectionnés. Point vert : cas déjà appris.'; };
+    const refresh = () => { count.textContent = sets.map((st) => selected(st).length + ' ' + st).join(' · ') + ' sélectionnés. Couleur : niveau d\'exécution.'; };
     const toggle = (set, id, on) => { const L = Store.d.sel[set]; const i = L.indexOf(id); if (on && i < 0) L.push(id); if (!on && i >= 0) L.splice(i, 1); Store.save(); };
     for (const set of sets) {
       const groups = h('div');
@@ -2070,7 +2166,8 @@ aes-js/index.js:
           groups.append(h('div', { class: 'sel-group' },
             h('button', { class: 'sel-name', onclick: () => { ids.forEach((id) => toggle(set, id, !all)); draw(); } }, g),
             h('div', { class: 'sel-tiles' }, ids.map((id) => {
-              const b = h('button', { class: csr(id).lvl >= 1 ? 'learned' : '', 'aria-pressed': String(Store.d.sel[set].includes(id)), 'aria-label': caseName(id), onclick: () => { const on = b.getAttribute('aria-pressed') !== 'true'; toggle(set, id, on); b.setAttribute('aria-pressed', String(on)); refresh(); } }, caseDiagram(id), h('span', { class: 'sl' }, set === 'PLL' ? BYID[id].nick : BYID[id].num));
+              const lv = mastery(id).lv;
+              const b = h('button', { class: lv ? 'lvl' : '', style: '--lc:' + LEVELS[lv].col, title: levelTitle(id), 'aria-pressed': String(Store.d.sel[set].includes(id)), 'aria-label': levelTitle(id), onclick: () => { const on = b.getAttribute('aria-pressed') !== 'true'; toggle(set, id, on); b.setAttribute('aria-pressed', String(on)); refresh(); } }, caseDiagram(id), h('span', { class: 'sl' }, set === 'PLL' ? BYID[id].nick : BYID[id].num));
               return b;
             }))));
         }
@@ -2078,6 +2175,7 @@ aes-js/index.js:
       body.append(h('div', { class: 'row', style: 'margin-top:14px' }, h('b', null, set), grow(),
         h('button', { class: 'btn small ghost', onclick: () => { Store.d.sel[set] = casesOf(set).map((c) => c.id); Store.save(); draw(); } }, 'Tous'),
         h('button', { class: 'btn small ghost', onclick: () => { Store.d.sel[set] = casesOf(set).map((c) => c.id).filter((id) => csr(id).lvl >= 1); Store.save(); draw(); } }, 'Appris'),
+        h('button', { class: 'btn small ghost', title: 'Cas Découvert, Bronze ou Argent', onclick: () => { Store.d.sel[set] = casesOf(set).map((c) => c.id).filter((id) => { const lv = mastery(id).lv; return lv >= 1 && lv <= 3; }); Store.save(); draw(); } }, 'À améliorer'),
         h('button', { class: 'btn small ghost', onclick: () => { Store.d.sel[set] = []; Store.save(); draw(); } }, 'Aucun')), groups);
       draw();
     }
@@ -2097,7 +2195,7 @@ aes-js/index.js:
       h('div', { class: 'statgrid' }, stat(isFinite(best) ? fmtT(best) : '—', 'meilleur'), stat(fmtT(ao(sess, 5)), 'ao5'), stat(fmtT(ao(sess, 12)), 'ao12'), stat(fmtT(mean), 'moyenne')),
       top.length ? h('h2', { style: 'margin-top:22px' }, 'Plus lents') : null,
       top.length ? h('div', { class: 'slow' }, top.map((id) => h('button', { onclick: () => { closeModal(true); App.mode = 'learn'; document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.mode === 'learn'))); startLesson(id); } },
-        caseDiagram(id), h('span', null, caseName(id)), h('span', { class: 't' }, fmtT(avg(id)))))) : null));
+        caseDiagram(id), h('span', { class: 'row', style: 'gap:8px' }, caseName(id), lvChip(mastery(id).lv)), h('span', { class: 't' }, fmtT(avg(id)))))) : null));
   }
 
   function startTrain() {
@@ -2244,13 +2342,19 @@ aes-js/index.js:
       if (!run.helped) {
         Store.d.history.push({ cat, ids: c.ids, t: Math.round(total), r: Math.round(recog), d: Date.now() });
         if (Store.d.history.length > 1000) Store.d.history.splice(0, Store.d.history.length - 1000);
+        const before = c.ids.map((id) => mastery(id).lv);
         if (cat === 'LL') { if (split != null) { pushTime(c.ids[0], split); pushTime(c.ids[1], total - split); } }
         else pushTime(c.ids[0], total);
         Store.save();
+        c.ids.forEach((id, k) => {
+          const now2 = mastery(id).lv;
+          if (now2 > before[k]) { toast(caseName(id) + ' passe ' + LEVELS[now2].name, 3200); if (now2 >= 4) confetti(50); }
+          else if (now2 < before[k]) toast(caseName(id) + ' redescend ' + LEVELS[now2].name, 3200);
+        });
       }
       sub.textContent = split != null ? 'OLL ' + fmtT(split) + ' · PLL ' + fmtT(total - split) : '';
       reveal.innerHTML = '';
-      reveal.append(...c.ids.map((id) => h('span', { class: 'rv' }, caseDiagram(id), h('span', null, caseName(id), h('br'), h('span', { class: 'muted' }, algOf(id))))));
+      reveal.append(...c.ids.map((id) => h('span', { class: 'rv' }, caseDiagram(id), h('span', null, caseName(id), ' ', lvChip(mastery(id).lv), h('br'), h('span', { class: 'muted' }, algOf(id))))));
       const pb = !run.helped && total < prevBest && sess.filter((x) => !x.help).length > 1;
       if (pb) { Snd.win(); confetti(90); } else Snd.good();
       say('good', h('span', null, run.helped ? 'Résolu avec aide' : pb ? 'Record' : 'Résolu'));
