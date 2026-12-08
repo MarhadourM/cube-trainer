@@ -45,3 +45,11 @@
 .tlist span { font-family: var(--mono); font-size: 12.5px; padding: 3px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .tlist span.pb { background: var(--accent); border-color: #D9A400; color: var(--accent-ink); }
 .tlist span.help { text-decoration: line-through; color: var(--muted); }
+
+/* S'entraîner: clock + scramble as tall as the cube, big clock */
+.bench.train { align-items: stretch; }
+.bench.train .bench-right { justify-content: stretch; }
+.bench.train .clock-panel { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 200px; }
+.bench.train .clock { font-size: clamp(64px, 10vw, 150px); }
+.bench.train .reveal { justify-content: center; }
+.clock-sub.bad { color: var(--bad); }

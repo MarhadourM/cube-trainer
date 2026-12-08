@@ -49,5 +49,5 @@ function pushRun(id, t, r) {
   const c = cs(id);
   if (!Array.isArray(c.runs)) c.runs = [];
   c.runs.push({ t: Math.round(t), r: r == null ? null : Math.round(r), d: Date.now() });
-  if (c.runs.length > 12) c.runs.shift();
+  if (c.runs.length > 50) c.runs.shift();
 }

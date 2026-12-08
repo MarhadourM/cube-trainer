@@ -1,16 +1,10 @@
 'use strict';
-/* Provides: Session, selected, ao, openSelection, openStats, startTrain, trainOn
+/* Provides: Session, selected, openSelection, openStats, startTrain, trainOn
    Uses: app/*, views/learn (startLesson) */
 
 /* ---------- training ---------- */
 const Session = { OLL: [], PLL: [], LL: [] };
 function selected(set) { return Store.d.sel[set].filter((id) => BYID[id]); }
-function ao(list, n) {
-  if (list.length < n) return null;
-  const xs = list.slice(-n).map((x) => x.t).sort((a, b) => a - b);
-  const mid = xs.slice(1, n - 1);
-  return mid.reduce((a, b) => a + b, 0) / mid.length;
-}
 function openSelection(onChange) {
   const sets = catSets(App.cat);
   const body = h('div');
@@ -47,17 +41,12 @@ function openSelection(onChange) {
   modal(h('div', null, h('h2', null, 'Cas à travailler'), count, body), onChange);
 }
 function openStats(cat) {
-  const sess = Session[cat].filter((x) => !x.help);
-  const best = sess.reduce((b, x) => Math.min(b, x.t), Infinity);
-  const mean = sess.length ? sess.reduce((a, x) => a + x.t, 0) / sess.length : null;
   const ids = catSets(cat).flatMap((s) => casesOf(s).map((c) => c.id)).filter((id) => csr(id).runs.length);
   const avg = (id) => caseStats(id).avg;
   const top = ids.sort((a, b) => avg(b) - avg(a)).slice(0, 6);
-  const stat = (v, k) => h('div', { class: 'stat' }, h('div', { class: 'v' }, v), h('div', { class: 'k' }, k));
   modal(h('div', null,
-    h('h2', null, 'Session'),
-    h('div', { class: 'statgrid' }, stat(isFinite(best) ? fmtT(best) : '—', 'meilleur'), stat(fmtT(ao(sess, 5)), 'ao5'), stat(fmtT(ao(sess, 12)), 'ao12'), stat(fmtT(mean), 'moyenne')),
-    top.length ? h('h2', { style: 'margin-top:22px' }, 'Plus lents') : null,
+    h('h2', null, 'Cas les plus lents'),
+    top.length ? null : h('p', { class: 'muted' }, 'Pas encore de passage compté.'),
     top.length ? h('div', { class: 'slow' }, top.map((id) => h('button', { onclick: () => { closeModal(true); App.mode = 'learn'; document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.mode === 'learn'))); startLesson(id); } },
       caseDiagram(id), h('span', { class: 'row', style: 'gap:8px' }, caseName(id), lvChip(mastery(id).lv)), h('span', { class: 't' }, fmtT(avg(id)))))) : null));
 }
@@ -79,15 +68,12 @@ function startTrain(opts) {
   const helpBtn = h('button', { class: 'btn small ghost', hidden: true, onclick: () => help() }, 'Aide');
   const skipBtn = h('button', { class: 'btn small ghost', onclick: () => next(true) }, 'Passer');
   const reveal = h('div', { class: 'reveal' });
-  const timesRow = h('div', { class: 'times' });
   const selBtn = h('button', { class: 'btn', onclick: () => openSelection(() => { only = null; drawSel(); next(true); }) });
   const top = h('div', { class: 'toolbar' }, catSeg(), grow(), selBtn, h('button', { class: 'btn ghost', onclick: () => openStats(cat) }, 'Stats'));
   run.ui = { tape: tapeHost };
   mount(bench(top, [
     h('div', { class: 'panel clock-panel' }, clock, sub, reveal),
-    'SAY',
-    h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, label, grow(), helpBtn, skipBtn), tapeHost),
-    timesRow]));
+    h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, label, grow(), helpBtn, skipBtn), tapeHost)], { say: false, cls: 'train' }));
   World.cube3d.setO(C.ID_O, true);
 
   function drawSel() {
@@ -95,15 +81,6 @@ function startTrain(opts) {
     selBtn.classList.toggle('primary', !!only);
   }
   drawSel();
-  function drawTimes() {
-    const all = Session[cat];
-    timesRow.innerHTML = '';
-    if (!all.length) return;
-    const ok = all.filter((x) => !x.help);
-    const best = ok.reduce((b, x) => Math.min(b, x.t), Infinity);
-    timesRow.append(...[h('div', { class: 'tlist' }, all.slice(-10).map((x) => h('span', { class: x.help ? 'help' : x.t === best ? 'pb' : '' }, fmtT(x.t)))),
-      ok.length >= 5 ? h('div', { class: 'muted small' }, 'ao5 ' + fmtT(ao(ok, 5)) + (ok.length >= 12 ? ' · ao12 ' + fmtT(ao(ok, 12)) : '')) : null].filter(Boolean));
-  }
 
   function pickCase(set) {
     const pool = only ? only.filter((id) => BYID[id].set === set) : selected(set);
@@ -169,9 +146,9 @@ function startTrain(opts) {
   }
   function ready() {
     if (World.state !== run.case.target) { prepare(); return; }
-    run.phase = 'ready'; run.tReady = now(); run.tFirst = null; run.split = null; run.tPll = null; run.trail = []; run.helped = false; run.warned = false;
+    run.phase = 'ready'; run.tReady = now(); run.tFirst = null; run.split = null; run.tPll = null; run.mv = []; run.splitIdx = null; run.trail = []; run.helped = false; run.warned = false;
     World.cube3d.highlight(null);
-    clock.className = 'clock idle'; clock.textContent = '0.00'; sub.textContent = ''; reveal.innerHTML = '';
+    clock.className = 'clock idle'; clock.textContent = '0.00'; sub.textContent = ''; sub.classList.remove('bad'); reveal.innerHTML = '';
     tapeHost.innerHTML = ''; label.textContent = cat === 'OLL' ? 'Objectif : face jaune' : 'Objectif : cube résolu';
     helpBtn.hidden = false;
     say('', h('span', null, 'Prêt'), h('span', { class: 'muted' }, 'le chrono part au premier mouvement'));
@@ -195,15 +172,16 @@ function startTrain(opts) {
     }
     if (run.split != null && run.tPll == null) run.tPll = t; // first PLL move (OLL+PLL): ends the PLL recognition
     C.pushMove(run.trail, m);
+    if (run.phase === 'live') run.mv.push(m);
     checkDone(t);
     if (run.phase === 'live' && !run.warned && C.blocksToMoves(run.trail).length > Math.max(24, solSteps(run.case).length * 2.2)) {
-      run.warned = true; say('bad', h('span', null, 'Bloqué ? Utilise Aide'));
+      run.warned = true; sub.textContent = 'Bloqué ? Utilise Aide';
     }
   }
   function checkDone(t) {
     const s = World.state;
     const start = run.tFirst;
-    if (cat === 'LL' && run.split == null && C.ollDone(s) && start != null) { run.split = t; sub.textContent = 'OLL ' + fmtT(t - start); Snd.good(); }
+    if (cat === 'LL' && run.split == null && C.ollDone(s) && start != null) { run.split = t; run.splitIdx = run.mv.length; sub.textContent = 'OLL ' + fmtT(t - start); Snd.good(); }
     if (cat === 'OLL' ? C.ollDone(s) : s === SOLVED) finish(t);
   }
   function finish(t) {
@@ -217,16 +195,22 @@ function startTrain(opts) {
     const prevBest = sess.filter((x) => !x.help).reduce((b, x) => Math.min(b, x.t), Infinity);
     const split = run.split ? run.split - start : null;
     sess.push({ ids: c.ids, t: total, help: run.helped });
+    const notes = [];
     if (!run.helped) {
-      Store.d.history.push({ cat, ids: c.ids, t: Math.round(total), r: Math.round(recog), d: Date.now() });
-      if (Store.d.history.length > 1000) Store.d.history.splice(0, Store.d.history.length - 1000);
       const before = c.ids.map((id) => mastery(id).lv);
-      if (cat !== 'LL') pushRun(c.ids[0], total, recog);
-      else if (split != null) {
-        pushRun(c.ids[0], split, recog);
-        if (run.tPll != null) pushRun(c.ids[1], t - run.tPll, run.tPll - run.split);
+      // [case, moves done, execution, recognition] — a run counts only if it was done with one of the case's formulas
+      const parts = cat !== 'LL' ? [[c.ids[0], run.mv, total, recog]]
+        : split == null ? [] : [[c.ids[0], run.mv.slice(0, run.splitIdx), split, recog], run.tPll != null ? [c.ids[1], run.mv.slice(run.splitIdx), t - run.tPll, run.tPll - run.split] : null];
+      const counted = [];
+      parts.filter(Boolean).forEach(([id, moves, te, re]) => {
+        const ck = runCheck(id, moves);
+        if (ck.ok) { pushRun(id, te, re); counted.push(id); } else notes.push(caseName(id) + ' : ' + ck.why + ', non compté');
+      });
+      if (counted.length) {
+        Store.d.history.push({ cat, ids: c.ids, t: Math.round(total), r: Math.round(recog), d: Date.now() });
+        if (Store.d.history.length > 1000) Store.d.history.splice(0, Store.d.history.length - 1000);
       }
-      if (only) { only = only.filter((id) => !c.ids.includes(id)); drawSel(); }
+      if (only) { only = only.filter((id) => !counted.includes(id)); drawSel(); }
       Store.save();
       c.ids.forEach((id, k) => {
         const now2 = mastery(id).lv;
@@ -234,13 +218,12 @@ function startTrain(opts) {
         else if (now2 < before[k]) toast(caseName(id) + ' redescend ' + LEVELS[now2].name, 3200);
       });
     }
-    sub.textContent = split != null ? 'OLL ' + fmtT(split) + ' · PLL ' + fmtT(total - split) : '';
+    sub.textContent = [split != null ? 'OLL ' + fmtT(split) + ' · PLL ' + fmtT(total - split) : '', run.helped ? 'résolu avec aide' : ''].concat(notes).filter(Boolean).join(' · ');
+    sub.classList.toggle('bad', notes.length > 0);
     reveal.innerHTML = '';
     reveal.append(...c.ids.map((id) => h('span', { class: 'rv' }, caseDiagram(id), h('span', null, caseName(id), ' ', lvChip(mastery(id).lv), h('br'), h('span', { class: 'muted' }, algOf(id))))));
     const pb = !run.helped && total < prevBest && sess.filter((x) => !x.help).length > 1;
     if (pb) { Snd.win(); confetti(90); } else Snd.good();
-    say('good', h('span', null, run.helped ? 'Résolu avec aide' : pb ? 'Record' : 'Résolu'));
-    drawTimes();
     setTimeout(() => { if (RUN === run && run.phase === 'done') next(); }, 700);
   }
   function help() {
@@ -254,6 +237,5 @@ function startTrain(opts) {
     run.onMove = (m, t) => { C.pushMove(run.trail, m); run.tape.feed(m, World.state); if (run.phase !== 'done') checkDone(t); };
   }
   run.stop = () => { stopClock(); run.onMove = null; };
-  drawTimes();
   next();
 }

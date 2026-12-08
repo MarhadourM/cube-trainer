@@ -46,6 +46,37 @@ function validateAlg(id, alg) {
   return c.set === 'OLL' ? "Cet algo n'oriente pas ce cas (face jaune pas faite ou F2L cassé)." : "Cet algo ne résout pas ce cas.";
 }
 
+/* ---- training runs: was the case solved with one of its formulas? ---- */
+function editDist(a, b) {
+  const eq = (x, y) => x.f === y.f && x.a === y.a;
+  let prev = b.map((_, j) => j + 1); prev.unshift(0);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (eq(a[i - 1], b[j - 1]) ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// moves (centre frame) done on a case vs its formulas (yours, the default one, the alternatives), in any y hold, U turns at both
+// ends ignored. Counted only if at most ~15 % of the moves differ and it is not more than 3 moves longer than the formula
+function runCheck(id, moves) {
+  const strip = (a) => { let i = 0, j = a.length; while (i < j && a[i].f === 'U') i++; while (j > i && a[j - 1].f === 'U') j--; return a.slice(i, j); };
+  const ex = strip(C.simplify(moves));
+  // moves really made: two identical quarter turns = one half turn, but a turn undone (R R') still counts twice
+  const made = [];
+  for (const m of moves) { const l = made[made.length - 1]; if (l && l.f === m.f && l.a === m.a && m.a !== 2 && !l.merged) { l.a = 2; l.merged = true; } else made.push({ f: m.f, a: m.a }); }
+  const done = strip(made);
+  let best = null;
+  for (const alg of new Set([algOf(id), BYID[id].alg].concat(A.ALTS[id] || []))) for (let k = 0; k < 4; k++) {
+    const ref = strip(C.simplify([].concat(...C.expand(C.parseAlg(alg), C.rotateO(C.ID_O, 'y', k)).steps.map((s) => s.moves))));
+    const d = editDist(ex, ref);
+    if (!best || d < best.d || (d === best.d && ref.length < best.len)) best = { d, len: ref.length };
+  }
+  if (done.length > best.len + 3) return { ok: false, why: 'trop de mouvements' };
+  if (best.d > Math.max(1, Math.round(best.len * .15))) return { ok: false, why: 'formule non reconnue' };
+  return { ok: true };
+}
+
 /* ---- LL lookup: any oriented-LL state -> moves to solved ---- */
 const LLT = {};
 (function buildLL() {

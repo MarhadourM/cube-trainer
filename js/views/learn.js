@@ -1,11 +1,11 @@
 'use strict';
-/* Provides: tile, levelSummary, renderHome, caseSheet, openCaseMenu, altAlgs, startLesson, startChain
+/* Provides: tile, levelSummary, renderHome, openCase, caseSheet, openCaseMenu, altAlgs, startLesson
    Uses: app/* */
 
 /* ---------- learn home ---------- */
 function tile(id, i) {
   const m = mastery(id);
-  const b = h('button', { class: 'tile' + (m.lv ? ' lvl' : ''), style: 'animation-delay:' + Math.min(i * 12, 400) + 'ms;--lc:' + LEVELS[m.lv].col, onclick: () => startLesson(id), 'aria-label': levelTitle(id), title: levelTitle(id) },
+  const b = h('button', { class: 'tile' + (m.lv ? ' lvl' : ''), style: 'animation-delay:' + Math.min(i * 12, 400) + 'ms;--lc:' + LEVELS[m.lv].col, onclick: () => openCase(id), 'aria-label': levelTitle(id), title: levelTitle(id) },
     isDue(id) ? h('span', { class: 'due', title: 'À réviser en entraînement' }) : null,
     caseDiagram(id), h('span', { class: 'nm' }, BYID[id].set === 'PLL' ? BYID[id].nick : BYID[id].num), m.lv ? lvChip(m.lv) : null, m.lv ? meter(m.lv) : null);
   return b;
@@ -18,7 +18,8 @@ function levelSummary(ids) {
   return h('div', { class: 'lvsum' }, bar, h('div', { class: 'legend' }, LEVELS.map((L, k) => lvChip(k, h('b', null, cnt[k]))).reverse()));
 }
 function renderHome() {
-  const sets = catSets(App.cat);
+  const cat = App.cat === 'LL' ? 'OLL' : App.cat; // no OLL+PLL in Apprendre
+  const sets = [cat];
   const ids = sets.flatMap((s) => casesOf(s).map((c) => c.id));
   const due = ids.filter(isDue);
   const nextNew = sets.flatMap((s) => ORDER[s]).find((id) => csr(id).lvl === 0);
@@ -27,10 +28,9 @@ function renderHome() {
     const dO = due.filter((id) => BYID[id].set === 'OLL'), dP = due.filter((id) => BYID[id].set === 'PLL');
     if (dO.length) trainOn('OLL', dO, dP.length ? () => trainOn('PLL', dP) : null); else trainOn('PLL', dP);
   };
-  const bar = h('div', { class: 'toolbar' }, catSeg(), grow(),
+  const bar = h('div', { class: 'toolbar' }, catSeg(cat, true), grow(),
     due.length ? h('button', { class: 'btn primary', title: 'Entraînement sur les cas appris pas travaillés depuis un moment', onclick: review }, 'Réviser ', h('b', { class: 'n' }, due.length)) : null,
-    App.cat === 'LL' ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startChain() }, 'Enchaîner')
-      : nextNew ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startLesson(nextNew) }, 'Nouveau cas') : null);
+    nextNew ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startLesson(nextNew) }, 'Nouveau cas') : null);
   const view = h('div', null, bar, levelSummary(ids));
   let ti = 0;
   for (const set of sets) {
@@ -43,6 +43,51 @@ function renderHome() {
 }
 
 /* ---------- lesson ---------- */
+// case page (Bronze or better): big rank next to the case, a stats strip, the training history; « Commencer » folds it
+// away and opens the lesson. Below Bronze the lesson opens directly.
+function openCase(id) {
+  const m = mastery(id);
+  if (m.lv < 2) { startLesson(id); return; }
+  stopRun();
+  const L = LEVELS[m.lv], T = m.lv < 5 ? crit()[m.lv - 1] : null;
+  let page = null;
+  const start = () => {
+    page.style.maxHeight = page.scrollHeight + 'px';
+    void page.offsetHeight;
+    page.classList.add('closing');
+    setTimeout(() => { if (RUN === run) startLesson(id); }, 320);
+  };
+  const run = { onEnter: start };
+  RUN = run;
+  const top = backBar(caseName(id),
+    h('button', { class: 'btn ghost small', 'aria-label': 'Options du cas', onclick: () => openCaseMenu(id, () => openCase(id)) }, '⋯'),
+    h('button', { class: 'btn primary', onclick: start }, 'Commencer'));
+  const big = meter(m.lv);
+  const rank = h('div', { class: 'rank', style: '--lc:' + L.col },
+    h('div', { class: 'rank-k' }, 'Rang'), h('div', { class: 'rank-name' }, L.name), big,
+    h('div', { class: 'rank-next' }, nextStep(m)), isDue(id) ? h('div', { class: 'muted small' }, 'À réviser en entraînement') : null);
+  const stat = (v, k, ok) => h('div', null, h('div', { class: 'v' + (ok == null ? '' : ok ? ' ok' : ' miss') }, v), h('div', { class: 'k' }, k));
+  const runs = csr(id).runs || [];
+  const best = runs.reduce((b, x) => Math.min(b, x.t), Infinity);
+  const stats = h('div', { class: 'case-stats' },
+    stat(m.tps.toFixed(1) + ' tps', 'vitesse' + (T ? ' · ' + LEVELS[m.lv + 1].name + ' ≥ ' + T.tps : ''), T ? m.tps >= T.tps : null),
+    stat(m.rec == null ? '—' : m.rec.toFixed(2) + ' s', 'reconnaissance' + (T && T.rec != null ? ' · ≤ ' + T.rec + ' s' : ''), T && T.rec != null ? m.rec != null && m.rec <= T.rec : null),
+    stat(Math.round(m.dev) + ' %', 'écart' + (T && T.dev != null ? ' · ≤ ' + T.dev + ' %' : ''), T && T.dev != null ? m.dev <= T.dev : null),
+    stat(fmtT(m.avg), 'moyenne (' + Math.min(WINDOW, m.n) + ')', null),
+    stat(fmtT(best), 'meilleur', null),
+    stat(String(m.n), 'passages', null));
+  const len = prep(id).len;
+  const when = (d) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const hist = h('div', { class: 'case-hist' }, h('h3', null, 'Historique d\'entraînement'),
+    h('div', { class: 'hist-row head' }, h('span', null, 'Date'), h('span', null, 'Exécution'), h('span', null, 'Reconnaissance'), h('span', null, 'tps')),
+    runs.map((x, k) => h('div', { class: 'hist-row' + (k >= runs.length - WINDOW ? ' win' : ''), title: k >= runs.length - WINDOW ? 'Compte pour le rang' : '' },
+      h('span', null, x.d ? when(x.d) : '—'), h('span', null, fmtT(x.t)), h('span', null, x.r == null ? '—' : fmtT(x.r)), h('span', null, (len / (x.t / 1000)).toFixed(1)))).reverse());
+  page = h('div', { class: 'case-page' },
+    h('div', { class: 'case-hero' }, rank, h('div', { class: 'case-prev' }, caseDiagram(id), h('div', { class: 'alg' }, algOf(id)))),
+    stats, hist);
+  mount(h('div', null, top, page));
+  window.scrollTo({ top: 0 });
+}
 // figures of a case vs the next level (tps, recognition, regularity, last times)
 function caseSheet(id) {
   const m = mastery(id);
@@ -175,57 +220,9 @@ function startLesson(id, opts) {
     actions.innerHTML = '';
     actions.append(
       h('button', { class: 'btn primary', onclick: train }, 'S\'entraîner sur ce cas'),
-      nextNew ? h('button', { class: 'btn', onclick: () => startLesson(nextNew) }, 'Cas suivant') : null,
-      h('button', { class: 'btn ghost', onclick: () => startLesson(id) }, 'Encore'),
-      h('button', { class: 'btn ghost', onclick: () => render() }, 'Terminer'));
+      nextNew ? h('button', { class: 'btn', onclick: () => startLesson(nextNew) }, 'Cas suivant') : null);
     run.onEnter = train;
   }
   run.stop = () => { run.onMove = null; };
   observe();
-}
-
-/* ---------- chain (OLL then PLL, guided) ---------- */
-function startChain() {
-  stopRun();
-  const pick = (set) => {
-    const all = casesOf(set).map((c) => c.id);
-    const known = all.filter((id) => csr(id).lvl >= 1);
-    const pool = known.length ? known : all;
-    return pool[rand(pool.length)];
-  };
-  const oId = pick('OLL');
-  const pAll = casesOf('PLL').map((c) => c.id), pKnown = pAll.filter((id) => csr(id).lvl >= 1);
-  let ll = llCase(oId, pKnown.length ? pKnown : pAll), fresh = true;
-  const pId = ll ? ll.pl : pick('PLL');
-  const run = { phase: 'setup' };
-  RUN = run;
-  const tapeHost = h('div');
-  const label = h('div', { class: 'muted small' }, 'Mise en place');
-  const actions = h('div', { class: 'row' });
-  run.ui = { tape: tapeHost };
-  mount(bench(backBar(caseName(oId) + ' + ' + caseName(pId)), [h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, h('div', { class: 'diag' }, caseDiagram(oId)), label), tapeHost), actions]));
-  const po = prep(oId), pp = prep(pId);
-  run.gen = () => {
-    if (!fresh) ll = llCase(oId, [pId]); // cube moved since: same cases, new setup from where it is now
-    fresh = false;
-    run.from = ll ? ll.from : null;
-    run.target = ll ? ll.setup : C.simplify(pp.setup.concat(po.setup));
-  };
-  run.restart = () => prepare();
-  function prepare() { label.textContent = 'Mise en place'; if (!setupTape(run, tapeHost, () => setTimeout(solve, 300))) needHome(run, prepare); }
-  function solve() {
-    label.textContent = 'OLL puis PLL';
-    const e1 = C.expand(ll ? ll.solO : po.tokens.map((t) => Object.assign({ part: 1 }, t)));
-    const e2 = C.expand(ll ? ll.solP : pp.tokens.map((t) => Object.assign({ part: 2 }, t)), e1.O);
-    run.tape = new Tape({ steps: e1.steps.concat(e2.steps), start: World.state, mask: 0, host: tapeHost, partLabels: { 1: caseName(oId), 2: caseName(pId) }, onUpdate: (tp) => tapeSay(tp), onDone: () => {
-      Snd.win(); confetti(60);
-      say('good', h('span', null, 'Résolu'));
-      actions.append(h('button', { class: 'btn primary', onclick: () => startChain() }, 'Un autre'), h('button', { class: 'btn ghost', onclick: () => render() }, 'Terminer'));
-      run.onEnter = () => startChain();
-    } });
-    run.onMove = (m) => run.tape.feed(m, World.state);
-    run.onSync = () => { if (!run.tape.tr.resync(World.state)) prepare(); else run.tape.update(); };
-  }
-  run.stop = () => { run.onMove = null; };
-  prepare();
 }
