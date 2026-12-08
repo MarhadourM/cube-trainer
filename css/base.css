@@ -83,3 +83,10 @@ main { padding-block: 20px 56px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .stack { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .dev-badge { margin-left: 14px; padding: 2px 8px; border-radius: 6px; background: var(--bad); color: #fff; font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.devlock { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.devlock-card { width: min(360px, 100%); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.devlock-card .dev-badge { margin: 0; }
+.devlock-card h2 { font-size: 20px; }
+.devlock-card p { margin: 0; }
+.devlock-card input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); }
+.devlock-card .btn { align-self: stretch; }

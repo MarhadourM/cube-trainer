@@ -16,4 +16,4 @@ function boot() {
   setPill();
   render();
 }
-boot();
+if (IS_DEV) devUnlock(boot); else boot();
