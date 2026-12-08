@@ -35,6 +35,13 @@ jobs:
           mkdir -p site/dev
           rsync -a --exclude .git --exclude .github main/ site/
           rsync -a --exclude .git --exclude .github dev/ site/dev/
+          # cache busting: each page asks for its own version of the css/js files (?v=<commit>), so a browser never mixes
+          # an old page with new scripts after an update
+          for b in main dev; do
+            v=$(git -C "$b" rev-parse --short HEAD)
+            f=site/index.html; [ "$b" = dev ] && f=site/dev/index.html
+            sed -i -E "s#((src|href)=\"(css|js)/[^\"?]+)\"#\1?v=$v\"#g" "$f"
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
