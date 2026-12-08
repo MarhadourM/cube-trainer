@@ -20,9 +20,9 @@ const MASTER_MIN = 8; // runs needed for the last level
 // per level Bronze..Maîtrisé: tps >=, recognition (s) <=, deviation from the mean (%) <= ; null = no requirement
 const CRIT_DEF = [
   { tps: 2.5, rec: null, dev: null },
-  { tps: 4, rec: 2, dev: 30 },
-  { tps: 5.5, rec: 1.2, dev: 20 },
-  { tps: 7, rec: 0.7, dev: 15 },
+  { tps: 4, rec: 2, dev: 20 },
+  { tps: 5.5, rec: 1.2, dev: 15 },
+  { tps: 7, rec: 1.2, dev: 10 },
 ];
 // days without training before a learned case is due again, by level (Argent, Or, Maîtrisé)
 const DUE_DAYS = { 3: 3, 4: 7, 5: 14 };
@@ -53,7 +53,7 @@ function missingFor(s, k) {
     else if (s.rec > T.rec) out.push('reconnaissance ' + s.rec.toFixed(2) + ' s / ' + T.rec + ' s');
   }
   if (T.dev != null && s.dev > T.dev) out.push('régularité ' + Math.round(s.dev) + ' % / ' + T.dev + ' %');
-  if (k === 3 && s.n < MASTER_MIN) out.push('encore ' + (MASTER_MIN - s.n) + ' passage' + (MASTER_MIN - s.n > 1 ? 's' : ''));
+  if (k === 3 && s.n < MASTER_MIN) out.push('encore ' + (MASTER_MIN - s.n) + ' répétition' + (MASTER_MIN - s.n > 1 ? 's' : ''));
   return out;
 }
 // 0 Nouveau (no lesson, no run) · 1 Découvert (lesson done or not enough runs / too slow) · 2-5 from the criteria
@@ -83,7 +83,7 @@ function meter(lv) {
 // what is missing for the next level, in words
 function nextStep(m) {
   if (m.lv === 0) return 'Fais la leçon pour commencer';
-  if (m.n < MIN_RUNS) { const k = MIN_RUNS - m.n; return 'Encore ' + k + ' passage' + (k > 1 ? 's' : '') + ' chronométré' + (k > 1 ? 's' : '') + ' en entraînement'; }
+  if (m.n < MIN_RUNS) { const k = MIN_RUNS - m.n; return 'Encore ' + k + ' répétition' + (k > 1 ? 's' : '') + ' chronométrée' + (k > 1 ? 's' : '') + ' en entraînement'; }
   if (m.lv >= 5) return 'Niveau maximum';
   return LEVELS[m.lv + 1].name + ' : ' + missingFor(m, m.lv - 1).join(' · ');
 }

@@ -65,7 +65,7 @@ function levelsPanel() {
   inputs.flat().forEach((i) => i.addEventListener('change', save));
   return h('details', { class: 'fold' },
     h('summary', null, 'Niveaux d\'exécution'),
-    h('p', { class: 'muted small' }, 'Calculés en entraînement sur les ' + WINDOW + ' derniers passages chronométrés sans aide : vitesse (tps), reconnaissance (temps avant le premier mouvement) et régularité (écart moyen à la moyenne). Un cas est appris à partir de ' + LEVELS[APPRIS].name + '. Il faut ' + MIN_RUNS + ' passages pour être classé et ' + MASTER_MIN + ' pour ' + LEVELS[5].name + '. Case vide : pas d\'exigence.'),
+    h('p', { class: 'muted small' }, 'Calculés en entraînement sur les ' + WINDOW + ' dernières répétitions chronométrées sans aide : vitesse (tps), reconnaissance (temps avant le premier mouvement) et régularité (écart moyen à la moyenne). Un cas est appris à partir de ' + LEVELS[APPRIS].name + '. Il faut ' + MIN_RUNS + ' répétitions pour être classé et ' + MASTER_MIN + ' pour ' + LEVELS[5].name + '. Case vide : pas d\'exigence.'),
     h('div', { class: 'crit-grid' }, h('span'), KEYS.map(([, label]) => h('span', { class: 'muted small' }, label)),
       inputs.map((row, k) => [lvChip(k + 2), row])),
     msg,

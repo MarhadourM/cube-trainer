@@ -46,7 +46,7 @@ function openStats(cat) {
   const top = ids.sort((a, b) => avg(b) - avg(a)).slice(0, 6);
   modal(h('div', null,
     h('h2', null, 'Cas les plus lents'),
-    top.length ? null : h('p', { class: 'muted' }, 'Pas encore de passage compté.'),
+    top.length ? null : h('p', { class: 'muted' }, 'Pas encore de répétition comptée.'),
     top.length ? h('div', { class: 'slow' }, top.map((id) => h('button', { onclick: () => { closeModal(true); App.mode = 'learn'; document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.mode === 'learn'))); startLesson(id); } },
       caseDiagram(id), h('span', { class: 'row', style: 'gap:8px' }, caseName(id), lvChip(mastery(id).lv)), h('span', { class: 't' }, fmtT(avg(id)))))) : null));
 }

@@ -1,5 +1,5 @@
 'use strict';
-/* Provides: tile, levelSummary, renderHome, openCase, caseSheet, openCaseMenu, altAlgs, startLesson
+/* Provides: tile, levelSummary, renderHome, openCase, openTiers, openCaseMenu, altAlgs, startLesson
    Uses: app/* */
 
 /* ---------- learn home ---------- */
@@ -22,7 +22,6 @@ function renderHome() {
   const sets = [cat];
   const ids = sets.flatMap((s) => casesOf(s).map((c) => c.id));
   const due = ids.filter(isDue);
-  const nextNew = sets.flatMap((s) => ORDER[s]).find((id) => csr(id).lvl === 0);
   // review = training on the due cases only; in OLL+PLL the due OLL first, then the due PLL
   const review = () => {
     const dO = due.filter((id) => BYID[id].set === 'OLL'), dP = due.filter((id) => BYID[id].set === 'PLL');
@@ -30,7 +29,7 @@ function renderHome() {
   };
   const bar = h('div', { class: 'toolbar' }, catSeg(cat, true), grow(),
     due.length ? h('button', { class: 'btn primary', title: 'Entraînement sur les cas appris pas travaillés depuis un moment', onclick: review }, 'Réviser ', h('b', { class: 'n' }, due.length)) : null,
-    nextNew ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startLesson(nextNew) }, 'Nouveau cas') : null);
+    h('button', { class: 'btn', onclick: () => openTiers() }, 'Paliers'));
   const view = h('div', null, bar, levelSummary(ids));
   let ti = 0;
   for (const set of sets) {
@@ -43,9 +42,11 @@ function renderHome() {
 }
 
 /* ---------- lesson ---------- */
-// case page (Bronze or better): big rank next to the case, a stats strip, the training history; « Commencer » folds it
-// away and opens the lesson. Below Bronze the lesson opens directly.
-function openCase(id) {
+// case page (Bronze or better): big rank next to the case, a stats strip, the training history. « Commencer » folds it
+// into a full-width arrow bar and the lesson drops in from the top; that bar brings the page back (start / end of lesson).
+// Below Bronze the lesson opens directly. opts.unfold: open from the bar (grows back from it)
+const CHEVRON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+function openCase(id, opts) {
   const m = mastery(id);
   if (m.lv < 2) { startLesson(id); return; }
   stopRun();
@@ -55,27 +56,21 @@ function openCase(id) {
     page.style.maxHeight = page.scrollHeight + 'px';
     void page.offsetHeight;
     page.classList.add('closing');
-    setTimeout(() => { if (RUN === run) startLesson(id); }, 320);
+    setTimeout(() => { if (RUN === run) startLesson(id, { drop: true }); }, 340);
   };
   const run = { onEnter: start };
   RUN = run;
-  const top = backBar(caseName(id),
-    h('button', { class: 'btn ghost small', 'aria-label': 'Options du cas', onclick: () => openCaseMenu(id, () => openCase(id)) }, '⋯'),
-    h('button', { class: 'btn primary', onclick: start }, 'Commencer'));
-  const big = meter(m.lv);
-  const rank = h('div', { class: 'rank', style: '--lc:' + L.col },
-    h('div', { class: 'rank-k' }, 'Rang'), h('div', { class: 'rank-name' }, L.name), big,
-    h('div', { class: 'rank-next' }, nextStep(m)), isDue(id) ? h('div', { class: 'muted small' }, 'À réviser en entraînement') : null);
+  const top = backBar(caseName(id), h('button', { class: 'btn primary', onclick: start }, 'Commencer'));
+  const rank = h('button', { class: 'rank', style: '--lc:' + L.col, title: 'Voir les paliers', onclick: () => openTiers(id) },
+    h('span', { class: 'rank-k' }, 'Rang'), h('span', { class: 'rank-name' }, L.name), meter(m.lv));
   const stat = (v, k, ok) => h('div', null, h('div', { class: 'v' + (ok == null ? '' : ok ? ' ok' : ' miss') }, v), h('div', { class: 'k' }, k));
-  const runs = csr(id).runs || [];
-  const best = runs.reduce((b, x) => Math.min(b, x.t), Infinity);
   const stats = h('div', { class: 'case-stats' },
-    stat(m.tps.toFixed(1) + ' tps', 'vitesse' + (T ? ' · ' + LEVELS[m.lv + 1].name + ' ≥ ' + T.tps : ''), T ? m.tps >= T.tps : null),
-    stat(m.rec == null ? '—' : m.rec.toFixed(2) + ' s', 'reconnaissance' + (T && T.rec != null ? ' · ≤ ' + T.rec + ' s' : ''), T && T.rec != null ? m.rec != null && m.rec <= T.rec : null),
-    stat(Math.round(m.dev) + ' %', 'écart' + (T && T.dev != null ? ' · ≤ ' + T.dev + ' %' : ''), T && T.dev != null ? m.dev <= T.dev : null),
-    stat(fmtT(m.avg), 'moyenne (' + Math.min(WINDOW, m.n) + ')', null),
-    stat(fmtT(best), 'meilleur', null),
-    stat(String(m.n), 'passages', null));
+    stat(m.tps.toFixed(1) + ' tps', 'vitesse', T ? m.tps >= T.tps : null),
+    stat(m.rec == null ? '—' : m.rec.toFixed(2) + ' s', 'reconnaissance', T && T.rec != null ? m.rec != null && m.rec <= T.rec : null),
+    stat(Math.round(m.dev) + ' %', 'écart', T && T.dev != null ? m.dev <= T.dev : null),
+    stat(fmtT(m.avg) + ' s', 'moyenne', null),
+    stat(String(m.n), 'répétitions', null));
+  const runs = csr(id).runs || [];
   const len = prep(id).len;
   const when = (d) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const hist = h('div', { class: 'case-hist' }, h('h3', null, 'Historique d\'entraînement'),
@@ -85,23 +80,40 @@ function openCase(id) {
   page = h('div', { class: 'case-page' },
     h('div', { class: 'case-hero' }, rank, h('div', { class: 'case-prev' }, caseDiagram(id), h('div', { class: 'alg' }, algOf(id)))),
     stats, hist);
+  page.style.setProperty('--lc', L.col);
   mount(h('div', null, top, page));
   window.scrollTo({ top: 0 });
+  if (opts && opts.unfold) {
+    page.style.maxHeight = '48px';
+    page.classList.add('closing');
+    void page.offsetHeight; // start from the bar, then grow back
+    page.classList.remove('closing');
+    page.style.maxHeight = page.scrollHeight + 'px';
+    setTimeout(() => (page.style.maxHeight = ''), 380);
+  }
 }
-// figures of a case vs the next level (tps, recognition, regularity, last times)
-function caseSheet(id) {
-  const m = mastery(id);
-  const T = m.lv >= 1 && m.lv < 5 ? crit()[Math.max(0, m.lv - 1)] : null;
-  const row = (label, val, goal, ok) => [h('span', null, label), h('span', { class: 'v' + (ok == null ? '' : ok ? ' ok' : ' miss') }, val), h('span', { class: 'muted small' }, goal || '')];
-  const next = T ? LEVELS[m.lv + 1].name + ' : ' : '';
-  return h('div', null,
-    h('div', { class: 'lvinfo', style: 'margin-bottom:8px' }, lvChip(m.lv), meter(m.lv), h('span', { class: 'muted' }, nextStep(m))),
-    m.n ? h('div', { class: 'fiche' },
-      row('Vitesse', m.tps.toFixed(1) + ' tps', T && next + '≥ ' + T.tps, T ? m.tps >= T.tps : null),
-      row('Reconnaissance', m.rec == null ? '—' : m.rec.toFixed(2) + ' s', T && T.rec != null && next + '≤ ' + T.rec + ' s', T && T.rec != null ? m.rec != null && m.rec <= T.rec : null),
-      row('Régularité', Math.round(m.dev) + ' %', T && T.dev != null && next + '≤ ' + T.dev + ' %', T && T.dev != null ? m.dev <= T.dev : null),
-      row('Passages', String(m.n), '', null),
-      row('Derniers temps', csr(id).runs.slice(-WINDOW).map((x) => fmtT(x.t)).join('  '), '', null)) : null);
+// thresholds of every rank ("paliers"); with a case: its own figures, each criterion green / red
+function openTiers(id) {
+  const m = id ? mastery(id) : null, has = m && m.n >= MIN_RUNS;
+  const cell = (txt, ok) => h('span', { class: ok == null ? '' : ok ? 'ok' : 'miss' }, txt);
+  const rows = crit().map((T, k) => {
+    const lv = k + 2, need = k === 3 ? MASTER_MIN : MIN_RUNS;
+    const row = h('div', { class: 'tier' + (m && m.lv === lv ? ' cur' : '') },
+      lvChip(lv),
+      cell('≥ ' + T.tps + ' tps', has ? m.tps >= T.tps : null),
+      cell(T.rec == null ? '—' : '≤ ' + T.rec + ' s', has && T.rec != null ? m.rec != null && m.rec <= T.rec : null),
+      cell(T.dev == null ? '—' : '≤ ' + T.dev + ' %', has && T.dev != null ? m.dev <= T.dev : null),
+      cell(String(need), m ? m.n >= need : null));
+    row.style.setProperty('--lc', LEVELS[lv].col);
+    return row;
+  }).reverse();
+  modal(h('div', null,
+    h('h2', null, id ? 'Paliers · ' + caseName(id) : 'Paliers'),
+    h('div', { class: 'tiers' },
+      h('div', { class: 'tier head' }, h('span'), h('span', null, 'Vitesse'), h('span', null, 'Reco.'), h('span', null, 'Écart'), h('span', null, 'Répét.')),
+      rows,
+      has ? h('div', { class: 'tier mine' }, h('span', null, 'Ce cas'), h('span', null, m.tps.toFixed(1) + ' tps'), h('span', null, m.rec == null ? '—' : m.rec.toFixed(2) + ' s'), h('span', null, Math.round(m.dev) + ' %'), h('span', null, String(m.n))) : null),
+    h('p', { class: 'muted small', style: 'margin-top:12px' }, 'Mesurés en entraînement sur les ' + WINDOW + ' dernières répétitions comptées. Un cas est appris à partir de ' + LEVELS[APPRIS].name + '. Modifiables dans Réglages.')));
 }
 function openCaseMenu(id, onAlgChange) {
   const st = cs(id), c = BYID[id];
@@ -122,8 +134,7 @@ function openCaseMenu(id, onAlgChange) {
   const alts = altAlgs(id);
   modal(h('div', null,
     h('h2', null, caseName(id)),
-    caseSheet(id),
-    c.tip ? h('p', { class: 'muted', style: 'margin-top:12px' }, c.tip) : null,
+    c.tip ? h('p', { class: 'muted' }, c.tip) : null,
     h('label', { class: 'lbl', for: 'note-' + id }, 'Note'), note,
     h('label', { class: 'lbl', for: 'alg-' + id }, 'Algorithme'),
     h('div', { class: 'row' }, inp, h('button', { class: 'btn small', onclick: save }, 'Valider'),
@@ -148,8 +159,14 @@ function startLesson(id, opts) {
   run.ui = { tape: tapeHost };
   const refreshCase = () => { diag.innerHTML = ''; diag.append(caseDiagram(id)); if (run.phase === 'observe') observe(); };
   const m0 = mastery(id);
-  const top = backBar(caseName(id), h('span', { class: 'lvinfo', title: nextStep(m0) }, lvChip(m0.lv), meter(m0.lv), m0.tps ? h('span', { class: 'muted' }, m0.tps.toFixed(1) + ' tps') : null), h('button', { class: 'btn ghost small', 'aria-label': 'Options du cas', onclick: () => openCaseMenu(id, refreshCase) }, '⋯'));
-  mount(bench(top, [h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, diag, h('div', null, dots, label)), tapeHost), actions]));
+  const top = backBar(caseName(id));
+  // Bronze or better: full-width arrow bar back to the case page, shown before and after the lesson only
+  const backCase = m0.lv >= 2 ? h('button', { class: 'case-return', 'aria-label': 'Revenir au rang et à l\'historique', title: 'Rang et historique', html: CHEVRON_UP, onclick: () => openCase(id, { unfold: true }) }) : null;
+  if (backCase) backCase.style.setProperty('--lc', LEVELS[m0.lv].col);
+  const view = bench(top, [h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, diag, h('div', null, dots, label)), tapeHost), actions]);
+  if (backCase) view.insertBefore(backCase, view.children[1]);
+  if (opts.drop) view.classList.add('drop-in');
+  mount(view);
   World.cube3d.setO(C.ID_O, true);
 
   function drawDots() {
@@ -163,8 +180,9 @@ function startLesson(id, opts) {
     tapeHost.innerHTML = '';
     tapeHost.append(staticTape(prep(id).tokens));
     actions.innerHTML = '';
+    if (backCase) backCase.hidden = false;
     actions.append(h('button', { class: 'btn primary', onclick: () => prepare() }, 'Commencer'),
-      altAlgs(id).length ? h('button', { class: 'btn ghost', onclick: () => openCaseMenu(id, refreshCase) }, 'Autres formules') : null);
+      h('button', { class: 'btn ghost', onclick: () => openCaseMenu(id, refreshCase) }, altAlgs(id).length ? 'Autres formules' : 'Formule et note'));
     say('', h('span', { class: 'muted' }, 'Lis l\'algo, puis commence.'));
     run.onMove = null; run.onEnter = () => prepare();
   }
@@ -177,6 +195,7 @@ function startLesson(id, opts) {
     run.goal = C.applyMoves(run.from, run.target);
   };
   function prepare() {
+    if (backCase) backCase.hidden = true;
     run.phase = 'setup'; run.onEnter = null; run.onSpace = null;
     actions.innerHTML = '';
     setLabel('Mise en place');
@@ -217,6 +236,7 @@ function startLesson(id, opts) {
     setLabel('Leçon terminée · ' + nextStep(mastery(id)));
     const nextNew = ORDER[BYID[id].set].find((x) => csr(x).lvl === 0 && x !== id);
     const train = () => trainOn(BYID[id].set, [id]);
+    if (backCase) backCase.hidden = false;
     actions.innerHTML = '';
     actions.append(
       h('button', { class: 'btn primary', onclick: train }, 'S\'entraîner sur ce cas'),
