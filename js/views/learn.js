@@ -63,13 +63,7 @@ function openCase(id, opts) {
   const top = backBar(caseName(id), h('button', { class: 'btn primary', onclick: start }, 'Commencer'));
   const rank = h('button', { class: 'rank', style: '--lc:' + L.col, title: 'Voir les paliers', onclick: () => openTiers(id) },
     h('span', { class: 'rank-k' }, 'Rang'), h('span', { class: 'rank-name' }, L.name), meter(m.lv));
-  const stat = (v, k, ok) => h('div', null, h('div', { class: 'v' + (ok == null ? '' : ok ? ' ok' : ' miss') }, v), h('div', { class: 'k' }, k));
-  const stats = h('div', { class: 'case-stats' },
-    stat(m.tps.toFixed(1) + ' tps', 'vitesse', T ? m.tps >= T.tps : null),
-    stat(m.rec == null ? '—' : m.rec.toFixed(2) + ' s', 'reconnaissance', T && T.rec != null ? m.rec != null && m.rec <= T.rec : null),
-    stat(Math.round(m.dev) + ' %', 'écart', T && T.dev != null ? m.dev <= T.dev : null),
-    stat(fmtT(m.avg) + ' s', 'moyenne', null),
-    stat(String(m.n), 'répétitions', null));
+  const stats = gauges(m);
   const runs = csr(id).runs || [];
   const len = prep(id).len;
   const when = (d) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -91,6 +85,29 @@ function openCase(id, opts) {
     page.style.maxHeight = page.scrollHeight + 'px';
     setTimeout(() => (page.style.maxHeight = ''), 380);
   }
+}
+// stats of a case as gauges towards the next rank (Maîtrisé: its own thresholds): the marker is the threshold,
+// the bar how far the case is (full = reached); then the mean and the number of repetitions
+function gauges(m) {
+  const k = Math.min(m.lv - 1, 3), T = crit()[k], goal = LEVELS[k + 2];
+  const rows = [];
+  const row = (label, ratio, val, goalTxt, ok) => {
+    const fill = h('i', { style: 'width:' + Math.round(Math.max(0, Math.min(1, ratio)) * 100) + '%' + (ok ? ';background:' + goal.col : '') });
+    rows.push(h('span', { class: 'g-k' }, label), h('span', { class: 'g-bar' }, fill, h('b')),
+      h('span', { class: 'g-v' }, val, h('span', { class: 'muted' }, ' / ' + goalTxt)),
+      h('span', { class: 'g-ok ' + (ok ? 'ok' : 'miss'), 'aria-label': ok ? 'atteint' : 'pas encore atteint' }, ok ? '✓' : '✕'));
+  };
+  row('Vitesse', m.tps / T.tps, m.tps.toFixed(1), T.tps + ' tps', m.tps >= T.tps);
+  if (T.rec != null) row('Reconnaissance', m.rec == null ? 0 : T.rec / m.rec, m.rec == null ? '—' : m.rec.toFixed(2), T.rec + ' s', m.rec != null && m.rec <= T.rec);
+  if (T.dev != null) row('Écart', m.dev ? T.dev / m.dev : 1, String(Math.round(m.dev)), T.dev + ' %', m.dev <= T.dev);
+  if (k === 3) row('Répétitions', m.n / MASTER_MIN, String(m.n), String(MASTER_MIN), m.n >= MASTER_MIN);
+  const box = h('div', { class: 'gauges' },
+    h('div', { class: 'g-head' }, h('span', { class: 'muted small' }, m.lv >= 5 ? 'Palier' : 'Prochain palier'), lvChip(k + 2)),
+    h('div', { class: 'g-grid' }, rows),
+    h('div', { class: 'g-foot' }, h('span', null, 'Moyenne ', h('b', null, fmtT(m.avg) + ' s')), k === 3 ? null : h('span', null, 'Répétitions ', h('b', null, String(m.n)))));
+  box.style.setProperty('--lc', LEVELS[m.lv].col);
+  box.style.setProperty('--gc', goal.col);
+  return box;
 }
 // thresholds of every rank ("paliers"); with a case: its own figures, each criterion green / red
 function openTiers(id) {
