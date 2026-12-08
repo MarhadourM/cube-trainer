@@ -1,0 +1,21 @@
+@media (max-width: 860px) {
+  :root { --u: 44px; }
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .bench-left { position: static; }
+  .table { aspect-ratio: 1 / .66; }
+}
+@media (max-width: 520px) {
+  :root { --u: 38px; }
+  .tabs { gap: 16px; }
+  .tabs button { font-size: 15px; }
+  .status .lbl { display: none; }
+  .status { padding: 9px; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .tile svg { width: 54px; height: 54px; }
+  .statgrid { grid-template-columns: repeat(2, 1fr); }
+  .pad { grid-template-columns: repeat(4, 1fr); }
+  .kc { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

@@ -1,0 +1,37 @@
+/* learn grid */
+.group { margin-top: 22px; }
+.group h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; transition: transform .15s ease-out, border-color .15s; animation: tileIn .35s ease-out both; }
+@keyframes tileIn { from { opacity: .001; transform: translateY(6px); } }
+.tile:hover { transform: translateY(-2px); border-color: var(--key-edge); }
+.tile svg { width: 64px; height: 64px; }
+.tile .nm { font-family: var(--mono); font-weight: 700; font-size: 12.5px; }
+.tile .lvbar { width: 28px; height: 3px; border-radius: 2px; background: var(--line); }
+.tile .lvbar.mid { background: var(--accent); }
+.tile .lvbar.ok { background: var(--ok); }
+.tile .due { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+/* execution levels */
+.tile { border-width: 2px; }
+.tile.lvl { border-color: color-mix(in srgb, var(--lc) 70%, var(--line)); background: color-mix(in srgb, var(--lc) 12%, var(--surface)); }
+.lvchip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: var(--lc); color: #15181D; }
+.lvchip.lv0 { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.tile .lvchip { font-size: 10px; padding: 1px 7px; }
+.meter { display: flex; gap: 2px; }
+.meter i { width: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+.meter i.on { background: var(--lc); }
+.lvsum { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.lvsum .stackbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.lvsum .stackbar i { display: block; height: 100%; background: var(--lc); transition: flex-grow .3s; }
+.lvsum .legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.lvsum .legend .lvchip b { font-family: var(--mono); }
+.lvinfo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.lvinfo .meter i { width: 14px; height: 5px; }
+.sel-tiles button { border-width: 2px; }
+.sel-tiles button.lvl { border-color: color-mix(in srgb, var(--lc) 70%, var(--line)); }
+.sel-tiles button[aria-pressed="true"].lvl { background: color-mix(in srgb, var(--lc) 18%, var(--bg)); }
+.tps-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tps-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
+.tps-grid input { width: 100%; font-family: var(--mono); font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+@media (max-width: 520px) { .tps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

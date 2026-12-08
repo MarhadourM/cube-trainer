@@ -1,0 +1,44 @@
+/* modal */
+.scrim { position: fixed; inset: 0; background: rgba(10, 12, 16, .45); z-index: 50; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); animation: fade .15s; }
+@keyframes fade { from { opacity: 0; } }
+.modal { position: relative; width: min(560px, 100%); max-height: 86vh; overflow: auto; background: var(--surface); border-radius: 16px; padding: 20px; animation: up .22s ease-out; }
+@keyframes up { from { transform: translateY(12px); opacity: 0; } }
+.modal .x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--bg); font-size: 18px; line-height: 1; }
+.modal h2 { font-size: 19px; margin-bottom: 12px; padding-right: 40px; }
+.modal p { margin: 0 0 12px; }
+.modal input[type="text"], .modal textarea { width: 100%; font-family: var(--mono); font-size: 13.5px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); }
+.modal .row input[type="text"] { flex: 1 1 200px; width: auto; min-width: 0; }
+.modal textarea { min-height: 90px; margin-bottom: 8px; }
+.note-area { font-family: var(--sans) !important; }
+.lbl { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+.check { display: flex; gap: 10px; align-items: center; font-weight: 500; padding: 8px 0; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.fold { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.fold summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+.fold[open] summary { margin-bottom: 10px; }
+.msg { font-size: 13px; margin-top: 6px; min-height: 1em; }
+.msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
+.pad { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 8px; }
+.pad button { border: 1px solid var(--key-edge); border-bottom-width: 3px; border-radius: 8px; background: var(--key); font-family: var(--mono); font-weight: 700; font-size: 13px; padding: 8px 0; }
+.pad button:active { transform: translateY(2px); border-bottom-width: 1px; }
+.sel-group { margin-top: 10px; }
+.sel-name { border: 0; background: none; padding: 0; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+.sel-name:hover { color: var(--ink); }
+.sel-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 5px; }
+.sel-tiles button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 3px 3px 2px; transition: opacity .15s, border-color .15s; }
+.sel-tiles .sl { font-family: var(--mono); font-size: 10.5px; font-weight: 700; }
+.sel-tiles button.learned::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.sel-tiles button svg { width: 100%; height: auto; display: block; }
+.sel-tiles button[aria-pressed="false"] { opacity: .3; }
+.sel-tiles button[aria-pressed="true"] { border-color: var(--ink); }
+.statgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stat { background: var(--bg); border-radius: 10px; padding: 10px; }
+.stat .v { font-family: var(--mono); font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.slow { display: flex; flex-direction: column; gap: 4px; }
+.slow button { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 9px; border: 0; background: var(--bg); font-weight: 600; }
+.slow svg { width: 34px; height: 34px; }
+.slow .t { font-family: var(--mono); font-size: 13px; }
+.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 99px; font-weight: 600; font-size: 14px; z-index: 60; animation: up .25s; max-width: calc(100% - 32px); }
+#fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; width: 100%; height: 100%; }
+code { font-family: var(--mono); font-size: .9em; word-break: break-all; }

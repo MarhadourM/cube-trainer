@@ -15,3 +15,31 @@ Entraîneur de dernière couche (OLL / PLL) et timer pour Rubik's Cube, en une s
 Ouvrir `index.html` dans Chrome ou Edge (Web Bluetooth est nécessaire pour connecter un cube GAN). Sans cube, le clavier (U R F D L B, Maj pour l'inverse) et la barre Espace pour le timer fonctionnent aussi.
 
 Les données (progression, solves, réglages) restent dans le navigateur (localStorage) ; les Réglages permettent de les exporter et de les importer.
+
+## Structure
+
+Pas d'outil de build : `index.html` charge les feuilles de style puis les scripts dans l'ordre. Ce sont des scripts classiques (pas des modules) qui partagent leurs déclarations de haut niveau ; un fichier ne doit donc utiliser, **au chargement**, que ce qui est défini avant lui (le reste n'est appelé qu'après `boot()`). Le tout s'ouvre en double-clic comme sur GitHub Pages.
+
+```
+index.html                 balisage + ordre de chargement
+css/                       base · learn · cube · train · modal · timer · responsive (dans cet ordre)
+js/vendor/                 gan-web-bluetooth (librairie tierce, non modifiée)
+js/cube/model.js           modèle du cube : états, notation, orientation, suivi d'un algo (window.Cube)
+js/cube/algs.js            bibliothèque des cas OLL / PLL (window.Algs)
+js/app/util.js             outils DOM et formatage
+js/app/store.js            sauvegarde locale (localStorage)
+js/app/cases.js            préparation des cas, mélanges qui cachent le cas, AUF
+js/app/levels.js           niveaux d'exécution
+js/app/diagram.js          schémas OLL / PLL
+js/app/fx.js               sons, confettis
+js/app/cube3d.js           cube 3D
+js/app/world.js            état du cube, Bluetooth GAN, clavier
+js/app/ui.js               en-tête, fenêtres, déroulé d'un algo (Tape)
+js/app/settings.js         réglages, raccourcis
+js/app/router.js           navigation entre les vues, gabarit commun
+js/views/learn.js          Apprendre (leçons, enchaînement OLL + PLL)
+js/views/train.js          S'entraîner
+js/views/timer-analysis.js moyennes, reconstruction CFOP, orientation (gyroscope / déduction)
+js/views/timer.js          Timer et fenêtre de reconstruction
+js/main.js                 démarrage
+```
