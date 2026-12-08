@@ -50,21 +50,26 @@ function bindsPanel() {
     h('button', { class: 'btn small ghost', style: 'margin-top:10px', onclick: () => { stopListen(); delete Store.d.settings.binds; Store.save(); draw(); } }, 'Touches par défaut'));
 }
 function levelsPanel() {
-  const T = tpsSteps().slice();
+  const C0 = crit();
   const msg = h('div', { class: 'msg' });
-  const inputs = T.map((v, k) => h('input', { type: 'number', min: '0.5', max: '20', step: '0.5', value: String(v), id: 'tps-' + k }));
+  const KEYS = [['tps', 'tps ≥', '0.5'], ['rec', 'reco. ≤ s', '0.1'], ['dev', 'écart ≤ %', '1']];
+  const inputs = C0.map((row, k) => KEYS.map(([key, , step]) => h('input', { type: 'number', min: '0', step, value: row[key] == null ? '' : String(row[key]), placeholder: '—', 'aria-label': LEVELS[k + 2].name + ' ' + key })));
+  const fill = (rows) => rows.forEach((row, k) => KEYS.forEach(([key], j) => (inputs[k][j].value = row[key] == null ? '' : String(row[key]))));
   const save = () => {
-    const v = inputs.map((i) => parseFloat(i.value));
-    if (v.some((x) => !(x > 0)) || v.some((x, k) => k && x <= v[k - 1])) { msg.className = 'msg bad'; msg.textContent = 'Chaque seuil doit être plus grand que le précédent.'; return; }
-    Store.d.settings.tps = v; Store.save(); msg.className = 'msg ok'; msg.textContent = 'Enregistré';
+    const rows = inputs.map((r) => { const o = {}; KEYS.forEach(([key], j) => { const v = r[j].value.trim(); o[key] = v === '' ? null : parseFloat(v); }); return o; });
+    if (rows.some((o) => !(o.tps > 0) || [o.rec, o.dev].some((v) => v != null && !(v > 0))) || rows.some((o, k) => k && o.tps <= rows[k - 1].tps)) {
+      msg.className = 'msg bad'; msg.textContent = 'Valeurs positives, et un tps plus élevé à chaque niveau (case vide = pas d\'exigence).'; return;
+    }
+    Store.d.settings.crit = rows; Store.save(); msg.className = 'msg ok'; msg.textContent = 'Enregistré';
   };
-  inputs.forEach((i) => i.addEventListener('change', save));
+  inputs.flat().forEach((i) => i.addEventListener('change', save));
   return h('details', { class: 'fold' },
     h('summary', null, 'Niveaux d\'exécution'),
-    h('p', { class: 'muted small' }, 'Le niveau d\'un cas vient de sa vitesse d\'exécution en entraînement : mouvements par seconde (tps) sur les 5 derniers passages chronométrés sans aide. Il faut 3 passages pour être classé, et ' + MASTER_MIN + ' pour ' + LEVELS[5].name + '.'),
-    h('div', { class: 'tps-grid' }, inputs.map((inp, k) => { const lab = h('label', { for: 'tps-' + k }, lvChip(k + 2), inp); return lab; })),
+    h('p', { class: 'muted small' }, 'Calculés en entraînement sur les ' + WINDOW + ' derniers passages chronométrés sans aide : vitesse (tps), reconnaissance (temps avant le premier mouvement) et régularité (écart moyen à la moyenne). Un cas est appris à partir de ' + LEVELS[APPRIS].name + '. Il faut ' + MIN_RUNS + ' passages pour être classé et ' + MASTER_MIN + ' pour ' + LEVELS[5].name + '. Case vide : pas d\'exigence.'),
+    h('div', { class: 'crit-grid' }, h('span'), KEYS.map(([, label]) => h('span', { class: 'muted small' }, label)),
+      inputs.map((row, k) => [lvChip(k + 2), row])),
     msg,
-    h('button', { class: 'btn small ghost', style: 'margin-top:8px', onclick: () => { delete Store.d.settings.tps; Store.save(); TPS_DEF.forEach((v, k) => (inputs[k].value = String(v))); msg.className = 'msg ok'; msg.textContent = 'Seuils par défaut'; } }, 'Seuils par défaut'));
+    h('button', { class: 'btn small ghost', style: 'margin-top:8px', onclick: () => { delete Store.d.settings.crit; delete Store.d.settings.tps; Store.save(); fill(CRIT_DEF); msg.className = 'msg ok'; msg.textContent = 'Seuils par défaut'; } }, 'Seuils par défaut'));
 }
 function openSettings() {
   const s = Store.d.settings;

@@ -1,12 +1,12 @@
 'use strict';
-/* Provides: tile, levelSummary, renderHome, openCaseMenu, altAlgs, startReview, startLesson, startChain
+/* Provides: tile, levelSummary, renderHome, caseSheet, openCaseMenu, altAlgs, startLesson, startChain
    Uses: app/* */
 
 /* ---------- learn home ---------- */
 function tile(id, i) {
   const m = mastery(id);
   const b = h('button', { class: 'tile' + (m.lv ? ' lvl' : ''), style: 'animation-delay:' + Math.min(i * 12, 400) + 'ms;--lc:' + LEVELS[m.lv].col, onclick: () => startLesson(id), 'aria-label': levelTitle(id), title: levelTitle(id) },
-    isDue(id) ? h('span', { class: 'due', title: 'À réviser' }) : null,
+    isDue(id) ? h('span', { class: 'due', title: 'À réviser en entraînement' }) : null,
     caseDiagram(id), h('span', { class: 'nm' }, BYID[id].set === 'PLL' ? BYID[id].nick : BYID[id].num), m.lv ? lvChip(m.lv) : null, m.lv ? meter(m.lv) : null);
   return b;
 }
@@ -20,10 +20,15 @@ function levelSummary(ids) {
 function renderHome() {
   const sets = catSets(App.cat);
   const ids = sets.flatMap((s) => casesOf(s).map((c) => c.id));
-  const due = ids.filter(isDue).sort((a, b) => cs(a).due - cs(b).due);
+  const due = ids.filter(isDue);
   const nextNew = sets.flatMap((s) => ORDER[s]).find((id) => csr(id).lvl === 0);
+  // review = training on the due cases only; in OLL+PLL the due OLL first, then the due PLL
+  const review = () => {
+    const dO = due.filter((id) => BYID[id].set === 'OLL'), dP = due.filter((id) => BYID[id].set === 'PLL');
+    if (dO.length) trainOn('OLL', dO, dP.length ? () => trainOn('PLL', dP) : null); else trainOn('PLL', dP);
+  };
   const bar = h('div', { class: 'toolbar' }, catSeg(), grow(),
-    due.length ? h('button', { class: 'btn primary', onclick: () => startReview(due) }, 'Réviser ', h('b', { class: 'n' }, due.length)) : null,
+    due.length ? h('button', { class: 'btn primary', title: 'Entraînement sur les cas appris pas travaillés depuis un moment', onclick: review }, 'Réviser ', h('b', { class: 'n' }, due.length)) : null,
     App.cat === 'LL' ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startChain() }, 'Enchaîner')
       : nextNew ? h('button', { class: 'btn' + (due.length ? '' : ' primary'), onclick: () => startLesson(nextNew) }, 'Nouveau cas') : null);
   const view = h('div', null, bar, levelSummary(ids));
@@ -38,6 +43,21 @@ function renderHome() {
 }
 
 /* ---------- lesson ---------- */
+// figures of a case vs the next level (tps, recognition, regularity, last times)
+function caseSheet(id) {
+  const m = mastery(id);
+  const T = m.lv >= 1 && m.lv < 5 ? crit()[Math.max(0, m.lv - 1)] : null;
+  const row = (label, val, goal, ok) => [h('span', null, label), h('span', { class: 'v' + (ok == null ? '' : ok ? ' ok' : ' miss') }, val), h('span', { class: 'muted small' }, goal || '')];
+  const next = T ? LEVELS[m.lv + 1].name + ' : ' : '';
+  return h('div', null,
+    h('div', { class: 'lvinfo', style: 'margin-bottom:8px' }, lvChip(m.lv), meter(m.lv), h('span', { class: 'muted' }, nextStep(m))),
+    m.n ? h('div', { class: 'fiche' },
+      row('Vitesse', m.tps.toFixed(1) + ' tps', T && next + '≥ ' + T.tps, T ? m.tps >= T.tps : null),
+      row('Reconnaissance', m.rec == null ? '—' : m.rec.toFixed(2) + ' s', T && T.rec != null && next + '≤ ' + T.rec + ' s', T && T.rec != null ? m.rec != null && m.rec <= T.rec : null),
+      row('Régularité', Math.round(m.dev) + ' %', T && T.dev != null && next + '≤ ' + T.dev + ' %', T && T.dev != null ? m.dev <= T.dev : null),
+      row('Passages', String(m.n), '', null),
+      row('Derniers temps', csr(id).runs.slice(-WINDOW).map((x) => fmtT(x.t)).join('  '), '', null)) : null);
+}
 function openCaseMenu(id, onAlgChange) {
   const st = cs(id), c = BYID[id];
   const note = h('textarea', { class: 'note-area', id: 'note-' + id, placeholder: 'Ton repère pour retenir ce cas' });
@@ -57,7 +77,8 @@ function openCaseMenu(id, onAlgChange) {
   const alts = altAlgs(id);
   modal(h('div', null,
     h('h2', null, caseName(id)),
-    c.tip ? h('p', { class: 'muted' }, c.tip) : null,
+    caseSheet(id),
+    c.tip ? h('p', { class: 'muted', style: 'margin-top:12px' }, c.tip) : null,
     h('label', { class: 'lbl', for: 'note-' + id }, 'Note'), note,
     h('label', { class: 'lbl', for: 'alg-' + id }, 'Algorithme'),
     h('div', { class: 'row' }, inp, h('button', { class: 'btn small', onclick: save }, 'Valider'),
@@ -68,12 +89,10 @@ function openCaseMenu(id, onAlgChange) {
 }
 function altAlgs(id) { return (A.ALTS[id] || []).filter((a) => !validateAlg(id, a)); }
 
-function startReview(queue) { startLesson(queue[0], { review: true, queue: queue.slice(1) }); }
-
 function startLesson(id, opts) {
   stopRun();
   opts = opts || {};
-  const reps = opts.review ? [2] : csr(id).lvl >= 2 ? [1, 2] : [0, 1, 2];
+  const reps = csr(id).lvl >= 1 ? [1, 2] : [0, 1, 2];
   const run = { id, reps, rep: 0, results: [], phase: 'observe', opts };
   RUN = run;
   const dots = h('div', { class: 'dots', 'aria-label': 'passages' });
@@ -148,23 +167,21 @@ function startLesson(id, opts) {
     const last = run.results[run.results.length - 1];
     const perfect = last.errors === 0 && last.hints === 0;
     const st = cs(id);
-    if (opts.review) setLevel(id, perfect ? st.lvl + 1 : Math.max(1, st.lvl - 1));
-    else setLevel(id, perfect ? Math.max(st.lvl + 1, 2) : Math.max(st.lvl, 1));
-    st.reps = (st.reps || 0) + 1; Store.save();
+    st.lvl = Math.max(st.lvl, 1); Store.save(); // lesson done: the level now comes from training
     Snd.win(); if (perfect) confetti(90);
-    setLabel('Niveau ' + st.lvl + ' · révision dans ' + INTERVALS[st.lvl] + ' j');
-    const nextQ = opts.queue && opts.queue.length ? opts.queue : null;
-    const nextNew = !opts.review && ORDER[BYID[id].set].find((x) => csr(x).lvl === 0 && x !== id);
-    const goNext = nextQ ? () => startLesson(nextQ[0], { review: true, queue: nextQ.slice(1) }) : nextNew ? () => startLesson(nextNew) : null;
+    setLabel('Leçon terminée · ' + nextStep(mastery(id)));
+    const nextNew = ORDER[BYID[id].set].find((x) => csr(x).lvl === 0 && x !== id);
+    const train = () => trainOn(BYID[id].set, [id]);
     actions.innerHTML = '';
     actions.append(
-      goNext ? h('button', { class: 'btn primary', onclick: goNext }, nextQ ? 'Suivant (' + nextQ.length + ')' : 'Cas suivant') : null,
-      h('button', { class: goNext ? 'btn' : 'btn primary', onclick: () => startLesson(id) }, 'Encore'),
+      h('button', { class: 'btn primary', onclick: train }, 'S\'entraîner sur ce cas'),
+      nextNew ? h('button', { class: 'btn', onclick: () => startLesson(nextNew) }, 'Cas suivant') : null,
+      h('button', { class: 'btn ghost', onclick: () => startLesson(id) }, 'Encore'),
       h('button', { class: 'btn ghost', onclick: () => render() }, 'Terminer'));
-    run.onEnter = goNext || (() => startLesson(id));
+    run.onEnter = train;
   }
   run.stop = () => { run.onMove = null; };
-  if (opts.review) prepare(); else observe();
+  observe();
 }
 
 /* ---------- chain (OLL then PLL, guided) ---------- */

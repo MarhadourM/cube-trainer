@@ -10,12 +10,13 @@ const groupsOf = (set) => (set === 'OLL' ? A.OLL_GROUPS : A.PLL_GROUPS);
 function caseIdsInGroup(set, g) { return set === 'OLL' ? A.OLL_GROUPS[g].map((n) => 'OLL' + n) : A.PLL_GROUPS[g].map((n) => 'PLL' + n); }
 const caseName = (id) => (BYID[id].set === 'PLL' ? 'PLL ' + BYID[id].nick : 'OLL ' + BYID[id].num);
 
-function render() {
+// opts: passed to startTrain (e.g. { only: [...] } for a review)
+function render(opts) {
   stopRun();
   closeModal(true);
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.mode === App.mode)));
   try { localStorage.setItem(KEY + '-ui', JSON.stringify({ mode: App.mode, cat: App.cat })); } catch (e) { /* ignore */ }
-  if (App.mode === 'learn') renderHome(); else if (App.mode === 'timer') startTimer(); else startTrain();
+  if (App.mode === 'learn') renderHome(); else if (App.mode === 'timer') startTimer(); else startTrain(opts);
   window.scrollTo({ top: 0 });
 }
 function mount(node) { const m = $('#main'); m.innerHTML = ''; node.classList.add('view'); m.append(node); }

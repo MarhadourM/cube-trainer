@@ -1,5 +1,5 @@
 'use strict';
-/* Provides: Session, selected, ao, openSelection, openStats, startTrain
+/* Provides: Session, selected, ao, openSelection, openStats, startTrain, trainOn
    Uses: app/*, views/learn (startLesson) */
 
 /* ---------- training ---------- */
@@ -19,6 +19,7 @@ function openSelection(onChange) {
   const toggle = (set, id, on) => { const L = Store.d.sel[set]; const i = L.indexOf(id); if (on && i < 0) L.push(id); if (!on && i >= 0) L.splice(i, 1); Store.save(); };
   for (const set of sets) {
     const groups = h('div');
+    const pickBtn = (label, title, keep) => h('button', { class: 'btn small ghost', title, onclick: () => { Store.d.sel[set] = casesOf(set).map((c) => c.id).filter(keep); Store.save(); draw(); } }, label);
     const draw = () => {
       groups.innerHTML = '';
       for (const g of Object.keys(groupsOf(set))) {
@@ -36,8 +37,9 @@ function openSelection(onChange) {
     };
     body.append(h('div', { class: 'row', style: 'margin-top:14px' }, h('b', null, set), grow(),
       h('button', { class: 'btn small ghost', onclick: () => { Store.d.sel[set] = casesOf(set).map((c) => c.id); Store.save(); draw(); } }, 'Tous'),
-      h('button', { class: 'btn small ghost', onclick: () => { Store.d.sel[set] = casesOf(set).map((c) => c.id).filter((id) => csr(id).lvl >= 1); Store.save(); draw(); } }, 'Appris'),
-      h('button', { class: 'btn small ghost', title: 'Cas Découvert, Bronze ou Argent', onclick: () => { Store.d.sel[set] = casesOf(set).map((c) => c.id).filter((id) => { const lv = mastery(id).lv; return lv >= 1 && lv <= 3; }); Store.save(); draw(); } }, 'À améliorer'),
+      pickBtn('Appris', 'Cas ' + LEVELS[APPRIS].name + ' ou mieux', (id) => mastery(id).lv >= APPRIS),
+      pickBtn('À améliorer', 'Cas Découvert ou Bronze', (id) => { const lv = mastery(id).lv; return lv >= 1 && lv < APPRIS; }),
+      pickBtn('À réviser', 'Cas appris pas travaillés depuis un moment', isDue),
       h('button', { class: 'btn small ghost', onclick: () => { Store.d.sel[set] = []; Store.save(); draw(); } }, 'Aucun')), groups);
     draw();
   }
@@ -48,8 +50,8 @@ function openStats(cat) {
   const sess = Session[cat].filter((x) => !x.help);
   const best = sess.reduce((b, x) => Math.min(b, x.t), Infinity);
   const mean = sess.length ? sess.reduce((a, x) => a + x.t, 0) / sess.length : null;
-  const ids = catSets(cat).flatMap((s) => casesOf(s).map((c) => c.id)).filter((id) => csr(id).times.length);
-  const avg = (id) => { const t = csr(id).times.slice(-5); return t.reduce((a, b) => a + b, 0) / t.length; };
+  const ids = catSets(cat).flatMap((s) => casesOf(s).map((c) => c.id)).filter((id) => csr(id).runs.length);
+  const avg = (id) => caseStats(id).avg;
   const top = ids.sort((a, b) => avg(b) - avg(a)).slice(0, 6);
   const stat = (v, k) => h('div', { class: 'stat' }, h('div', { class: 'v' }, v), h('div', { class: 'k' }, k));
   modal(h('div', null,
@@ -60,9 +62,14 @@ function openStats(cat) {
       caseDiagram(id), h('span', { class: 'row', style: 'gap:8px' }, caseName(id), lvChip(mastery(id).lv)), h('span', { class: 't' }, fmtT(avg(id)))))) : null));
 }
 
-function startTrain() {
+// switch to S'entraîner on some cases only (review, or one case after its lesson); then: the next review step
+function trainOn(cat, ids, then) { App.mode = 'train'; App.cat = cat; render({ only: ids.slice(), then }); }
+
+// opts.only: train only these cases, each until done once without help (review); opts.then: run after that
+function startTrain(opts) {
   stopRun();
   const cat = App.cat;
+  let only = opts && opts.only && opts.only.length ? opts.only.filter((id) => catSets(cat).includes(BYID[id].set)) : null;
   const run = { phase: 'idle', last: null };
   RUN = run;
   const clock = h('div', { class: 'clock idle' }, '0.00');
@@ -73,7 +80,7 @@ function startTrain() {
   const skipBtn = h('button', { class: 'btn small ghost', onclick: () => next(true) }, 'Passer');
   const reveal = h('div', { class: 'reveal' });
   const timesRow = h('div', { class: 'times' });
-  const selBtn = h('button', { class: 'btn', onclick: () => openSelection(() => { drawSel(); next(true); }) });
+  const selBtn = h('button', { class: 'btn', onclick: () => openSelection(() => { only = null; drawSel(); next(true); }) });
   const top = h('div', { class: 'toolbar' }, catSeg(), grow(), selBtn, h('button', { class: 'btn ghost', onclick: () => openStats(cat) }, 'Stats'));
   run.ui = { tape: tapeHost };
   mount(bench(top, [
@@ -83,7 +90,10 @@ function startTrain() {
     timesRow]));
   World.cube3d.setO(C.ID_O, true);
 
-  function drawSel() { selBtn.textContent = 'Cas (' + catSets(cat).map((s) => selected(s).length).join(' + ') + ')'; }
+  function drawSel() {
+    selBtn.textContent = only ? 'Révision · ' + only.length + ' restant' + (only.length > 1 ? 's' : '') : 'Cas (' + catSets(cat).map((s) => selected(s).length).join(' + ') + ')';
+    selBtn.classList.toggle('primary', !!only);
+  }
   drawSel();
   function drawTimes() {
     const all = Session[cat];
@@ -96,7 +106,7 @@ function startTrain() {
   }
 
   function pickCase(set) {
-    const pool = selected(set);
+    const pool = only ? only.filter((id) => BYID[id].set === set) : selected(set);
     if (!pool.length) return null;
     let id = pool[rand(pool.length)];
     if (pool.length > 2) for (let k = 0; k < 4 && run.last && run.last.includes(id); k++) id = pool[rand(pool.length)];
@@ -130,6 +140,11 @@ function startTrain() {
     stopClock();
     helpBtn.hidden = true; skipBtn.hidden = false;
     if (skipped) { clock.className = 'clock idle'; clock.textContent = '0.00'; sub.textContent = ''; reveal.innerHTML = ''; }
+    if (only && !only.length) {
+      only = null;
+      if (opts && opts.then) { opts.then(); return; }
+      toast('Révision terminée', 3000); drawSel();
+    }
     const c = buildCase();
     if (!c) {
       run.phase = 'idle'; tapeHost.innerHTML = ''; skipBtn.hidden = true;
@@ -154,7 +169,7 @@ function startTrain() {
   }
   function ready() {
     if (World.state !== run.case.target) { prepare(); return; }
-    run.phase = 'ready'; run.tReady = now(); run.tFirst = null; run.split = null; run.trail = []; run.helped = false; run.warned = false;
+    run.phase = 'ready'; run.tReady = now(); run.tFirst = null; run.split = null; run.tPll = null; run.trail = []; run.helped = false; run.warned = false;
     World.cube3d.highlight(null);
     clock.className = 'clock idle'; clock.textContent = '0.00'; sub.textContent = ''; reveal.innerHTML = '';
     tapeHost.innerHTML = ''; label.textContent = cat === 'OLL' ? 'Objectif : face jaune' : 'Objectif : cube résolu';
@@ -178,6 +193,7 @@ function startTrain() {
       say('', h('span', { class: 'muted' }, '…'));
       startClock(t);
     }
+    if (run.split != null && run.tPll == null) run.tPll = t; // first PLL move (OLL+PLL): ends the PLL recognition
     C.pushMove(run.trail, m);
     checkDone(t);
     if (run.phase === 'live' && !run.warned && C.blocksToMoves(run.trail).length > Math.max(24, solSteps(run.case).length * 2.2)) {
@@ -205,8 +221,12 @@ function startTrain() {
       Store.d.history.push({ cat, ids: c.ids, t: Math.round(total), r: Math.round(recog), d: Date.now() });
       if (Store.d.history.length > 1000) Store.d.history.splice(0, Store.d.history.length - 1000);
       const before = c.ids.map((id) => mastery(id).lv);
-      if (cat === 'LL') { if (split != null) { pushTime(c.ids[0], split); pushTime(c.ids[1], total - split); } }
-      else pushTime(c.ids[0], total);
+      if (cat !== 'LL') pushRun(c.ids[0], total, recog);
+      else if (split != null) {
+        pushRun(c.ids[0], split, recog);
+        if (run.tPll != null) pushRun(c.ids[1], t - run.tPll, run.tPll - run.split);
+      }
+      if (only) { only = only.filter((id) => !c.ids.includes(id)); drawSel(); }
       Store.save();
       c.ids.forEach((id, k) => {
         const now2 = mastery(id).lv;
@@ -223,7 +243,6 @@ function startTrain() {
     drawTimes();
     setTimeout(() => { if (RUN === run && run.phase === 'done') next(); }, 700);
   }
-  function pushTime(id, t) { const st = cs(id); st.times.push(Math.round(t)); if (st.times.length > 12) st.times.shift(); }
   function help() {
     if (run.phase !== 'ready' && run.phase !== 'live') return;
     run.helped = true; run.warned = true; helpBtn.hidden = true;

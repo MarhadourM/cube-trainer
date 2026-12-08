@@ -4,8 +4,10 @@ Entraîneur de dernière couche (OLL / PLL) et timer pour Rubik's Cube, en une s
 
 ## Fonctionnalités
 
-- **Apprendre** : chaque cas OLL / PLL avec son algorithme, mise en place guidée sur le cube, répétition espacée.
+- **Apprendre** : chaque cas OLL / PLL avec son algorithme, leçon guidée sur le cube (guidé, à trous, de mémoire), niveau de chaque cas bien visible.
 - **S'entraîner** : cas aléatoires parmi ceux sélectionnés, chrono, temps par cas et moyennes.
+- **Niveaux d'exécution** : Découvert, Bronze, Argent, Or, Maîtrisé, calculés en entraînement sur les 5 derniers passages (vitesse en tps, reconnaissance, régularité). Un cas est appris à partir d'Argent ; les seuils se règlent dans les Réglages.
+- **Révisions** : un cas appris non travaillé depuis 3 j (Argent), 7 j (Or) ou 14 j (Maîtrisé) est à réviser ; « Réviser » lance l'entraînement sur ces cas.
 - **Timer** : mélange guidé (blanc en haut, vert devant), inspection de 15 s, chrono plein écran pendant la solve.
 - **Reconstruction** : découpage CFOP (croix, F2L 1-4, OLL, PLL) avec temps, mouvements et TPS ; noms des cas OLL / PLL ; rotations du cube mesurées par le gyroscope ou déduites des mouvements ; relecture 3D pilotable au clavier.
 - **Historique et moyennes** : mo3, ao5, ao12, ao50, ao100 avec records, pénalités +2 / DNF.

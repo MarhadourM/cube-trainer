@@ -31,7 +31,10 @@
 .sel-tiles button { border-width: 2px; }
 .sel-tiles button.lvl { border-color: color-mix(in srgb, var(--lc) 70%, var(--line)); }
 .sel-tiles button[aria-pressed="true"].lvl { background: color-mix(in srgb, var(--lc) 18%, var(--bg)); }
-.tps-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.tps-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
-.tps-grid input { width: 100%; font-family: var(--mono); font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
-@media (max-width: 520px) { .tps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.crit-grid { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 6px 8px; align-items: center; }
+.crit-grid .lvchip { justify-self: start; }
+.crit-grid input { width: 100%; min-width: 0; font-family: var(--mono); font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.fiche { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 14px; align-items: baseline; font-size: 14px; }
+.fiche .v { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; }
+.fiche .ok { color: var(--ok); }
+.fiche .miss { color: var(--bad); }
