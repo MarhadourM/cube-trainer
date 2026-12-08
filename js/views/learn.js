@@ -42,9 +42,11 @@ function renderHome() {
 }
 
 /* ---------- lesson ---------- */
-// case page (Bronze or better): big rank next to the case, a stats strip, the training history. « Commencer » folds it
-// into a full-width arrow bar and the lesson drops in from the top; that bar brings the page back (start / end of lesson).
+// case page (Bronze or better): big rank next to the case, gauges, the training history. The full-width arrow bar on top
+// (pointing down) folds the page away and the lesson drops in under it; in the lesson the same bar points up and brings
+// the page back (start / end of the lesson). One button per direction, no « Commencer » duplicate.
 // Below Bronze the lesson opens directly. opts.unfold: open from the bar (grows back from it)
+const CHEVRON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 const CHEVRON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
 function openCase(id, opts) {
   const m = mastery(id);
@@ -56,11 +58,14 @@ function openCase(id, opts) {
     page.style.maxHeight = page.scrollHeight + 'px';
     void page.offsetHeight;
     page.classList.add('closing');
+    open.classList.add('flip');
     setTimeout(() => { if (RUN === run) startLesson(id, { drop: true }); }, 340);
   };
   const run = { onEnter: start };
   RUN = run;
-  const top = backBar(caseName(id), h('button', { class: 'btn primary', onclick: start }, 'Commencer'));
+  const top = backBar(caseName(id));
+  const open = h('button', { class: 'case-return case-open', 'aria-label': 'Commencer la leçon', title: 'Commencer la leçon', html: CHEVRON_DOWN, onclick: start });
+  open.style.setProperty('--lc', L.col);
   const rank = h('button', { class: 'rank', style: '--lc:' + L.col, title: 'Voir les paliers', onclick: () => openTiers(id) },
     h('span', { class: 'rank-k' }, 'Rang'), h('span', { class: 'rank-name' }, L.name), meter(m.lv));
   const stats = gauges(m);
@@ -75,12 +80,12 @@ function openCase(id, opts) {
     h('div', { class: 'case-hero' }, rank, h('div', { class: 'case-prev' }, caseDiagram(id), h('div', { class: 'alg' }, algOf(id)))),
     stats, hist);
   page.style.setProperty('--lc', L.col);
-  mount(h('div', null, top, page));
+  mount(h('div', null, top, open, page));
   window.scrollTo({ top: 0 });
   if (opts && opts.unfold) {
-    page.style.maxHeight = '48px';
+    page.style.maxHeight = '0px';
     page.classList.add('closing');
-    void page.offsetHeight; // start from the bar, then grow back
+    void page.offsetHeight; // start folded under the bar, then grow back
     page.classList.remove('closing');
     page.style.maxHeight = page.scrollHeight + 'px';
     setTimeout(() => (page.style.maxHeight = ''), 380);
