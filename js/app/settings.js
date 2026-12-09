@@ -84,6 +84,7 @@ function openSettings() {
     chk('set-sound', 'Sons', s.sound, (v) => { s.sound = v; Store.save(); }),
     levelsPanel(),
     bindsPanel(),
+    IS_DEV ? demoPanel() : null,
     h('details', { class: 'fold' },
       h('summary', null, 'Sauvegarde'),
       ta, msg,
